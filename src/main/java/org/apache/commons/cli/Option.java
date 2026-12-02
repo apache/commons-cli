@@ -721,9 +721,9 @@ public class Option implements Cloneable, Serializable {
     }
 
     /**
-     * Gets the values of this Option as a String array or an empty array if there are no values.
+     * Gets the values of this Option as a String array or {@code null} if there are no values.
      *
-     * @return The values of this Option as a String array or an empty array if there are no values.
+     * @return The values of this Option as a String array or {@code null} if there are no values.
      */
     public String[] getValues() {
         return isValuesEmpty() ? null : values.toArray(EMPTY_STRING_ARRAY);
