@@ -935,6 +935,9 @@ public class Option implements Cloneable, Serializable {
      * @param optionalArg specifies whether the Option can have an optional argument.
      */
     public void setOptionalArg(final boolean optionalArg) {
+        if (optionalArg && argCount == UNINITIALIZED) {
+            argCount = 1;
+        }
         this.optionalArg = optionalArg;
     }
 
