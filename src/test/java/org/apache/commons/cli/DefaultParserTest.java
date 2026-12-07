@@ -229,6 +229,25 @@ class DefaultParserTest extends AbstractParserTestCase {
         assertTrue(e.getMessage().contains("-d"));
     }
 
+    @Test
+    void testLongOnlyOptionKeysWithSingleDash() throws ParseException {
+        final Options options = new Options()
+                .addOption(Option.builder().longOpt("i").get())
+                .addOption(Option.builder().longOpt("import").get())
+                .addOption(Option.builder("x").get())
+                .addOption(Option.builder("p").hasArg().optionalArg(true).get());
+
+        final CommandLine exact = parser.parse(options, new String[] {"-i", "-import"});
+        assertTrue(exact.hasOption("i"));
+        assertTrue(exact.hasOption("import"));
+
+        final CommandLine combined = parser.parse(options, new String[] {"-p", "-ix"});
+        assertTrue(combined.hasOption("p"));
+        assertNull(combined.getOptionValue("p"));
+        assertTrue(combined.hasOption("i"));
+        assertTrue(combined.hasOption("x"));
+    }
+
     @Override
     @Test
     @Disabled("Test case handled in the parameterized tests as \"DEFAULT behavior\"")

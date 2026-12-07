@@ -311,15 +311,25 @@ public class Options implements Serializable {
     }
 
     /**
-     * Tests whether the named {@link Option} is a member of this {@link Options}.
+     * Tests whether the name matches an option's primary key.
+     *
+     * @param opt the option name, optionally prefixed with hyphens.
+     * @return whether the name matches a short name or the long name of a long-only option.
+     */
+    boolean hasOptionKey(final String opt) {
+        return shortOpts.containsKey(Util.stripLeadingHyphens(opt));
+    }
+
+    /**
+     * Tests whether an option has the specified short name.
      *
      * @param opt short name of the {@link Option}.
-     * @return true if the named {@link Option} is a member of this {@link Options}.
+     * @return whether an {@link Option} in this set has the specified short name.
      * @since 1.3
      */
     public boolean hasShortOption(final String opt) {
-        final String clean = Util.stripLeadingHyphens(opt);
-        return shortOpts.containsKey(clean);
+        final Option option = shortOpts.get(Util.stripLeadingHyphens(opt));
+        return option != null && option.getOpt() != null;
     }
 
     /**
