@@ -216,6 +216,20 @@ class OptionsTest {
     }
 
     @Test
+    void testHasShortOptionIgnoresLongOnlyKeys() {
+        final Options options = new Options()
+                .addOption(Option.builder().longOpt("import").get())
+                .addOption(Option.builder("x").longOpt("export").get());
+
+        assertTrue(options.hasShortOption("-x"));
+        assertFalse(options.hasShortOption("export"));
+        assertFalse(options.hasShortOption("import"));
+        assertFalse(options.hasShortOption("--import"));
+        assertTrue(options.hasLongOption("import"));
+        assertTrue(options.hasOption("import"));
+    }
+
+    @Test
     void testHelpOptions() {
         OptionBuilder.withLongOpt("long-only1");
         final Option longOnly1 = OptionBuilder.create();
