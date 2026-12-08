@@ -68,11 +68,12 @@ public class TypeHandler {
     /**
      * Returns the date represented by {@code string}.
      * <p>
-     * This method is not yet implemented and always throws an {@link UnsupportedOperationException}.
+     * The string is converted with {@link Converter#DATE}.
      * </p>
      *
      * @param string The date string.
-     * @return The date if {@code string} is a valid date string, otherwise return null.
+     * @return The date represented by {@code string}.
+     * @throws IllegalArgumentException if {@code string} is not a valid date string.
      */
     public static Date createDate(final String string) {
         return createValueUnchecked(string, Date.class);
