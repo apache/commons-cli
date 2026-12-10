@@ -21,6 +21,8 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -59,6 +61,50 @@ class OptionsTest {
         options2.addOptionGroup(optionGroup2);
         options2.addOption(Option.builder("c").get());
         assertThrows(IllegalArgumentException.class, () -> options1.addOptions(options2));
+    }
+
+    @Test
+    void testAddOptionGroupRejectsDuplicateShortName() {
+        final Options options = new Options();
+        final Option existing = new Option("f", "file", true, "Input file");
+        existing.setRequired(true);
+        options.addOption(existing);
+        final OptionGroup group = new OptionGroup();
+        group.addOption(new Option("f", "config", true, "Config file"));
+
+        final IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> options.addOptionGroup(group));
+
+        assertTrue(exception.getMessage().contains("f"), "the message should name the duplicated key");
+        assertSame(existing, options.getOption("f"), "the existing option must not be replaced");
+        assertTrue(options.getOption("f").isRequired(), "the existing option must keep its state");
+    }
+
+    @Test
+    void testAddOptionGroupRejectsDuplicateLongName() {
+        final Options options = new Options();
+        options.addOption(new Option("i", "input", true, "Input file"));
+        final OptionGroup group = new OptionGroup();
+        group.addOption(new Option("c", "input", true, "Config file"));
+
+        final IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> options.addOptionGroup(group));
+
+        assertTrue(exception.getMessage().contains("input"), "the message should name the duplicated key");
+        assertNull(options.getOption("c"), "the rejected group must not be added");
+        assertTrue(options.getOptionGroups().isEmpty(), "the rejected group must not be registered");
+    }
+
+    @Test
+    void testAddOptionGroupAcceptsTheOptionAlreadyAdded() {
+        final Options options = new Options();
+        final Option option = new Option("a", "all", false, "All files");
+        options.addOption(option);
+        final OptionGroup group = new OptionGroup();
+        group.addOption(option);
+
+        options.addOptionGroup(group);
+
+        assertSame(option, options.getOption("a"));
+        assertEquals(1, options.getOptionGroups().size());
     }
 
     @Test
