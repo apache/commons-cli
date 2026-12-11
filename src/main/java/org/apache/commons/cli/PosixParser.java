@@ -77,7 +77,7 @@ public class PosixParser extends Parser {
      * special token "<strong>--</strong>" followed by the remaining characters and also the remaining tokens directly to the
      * processed tokens list.</li>
      * <li>if an {@link Option} does <strong>NOT</strong> exist <strong>AND</strong> {@code stopAtNonOption} <strong>IS NOT</strong> set then add
-     * that character prepended with "<strong>-</strong>".</li>
+     * the whole {@code token} to the list of processed tokens and stop bursting it.</li>
      * </ul>
      *
      * @param token The current token to be <strong>burst</strong>.
