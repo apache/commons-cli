@@ -23,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.io.StringReader;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -570,5 +571,16 @@ class HelpFormatterTest {
          newFormatter.printHelp("Command", null, options, null, true);
          assertTrue(output.toString().contains("[-o1 | -o2]"));
      }
+
+    @Test
+    void testNullComparatorPreservesOrder() {
+        final Options options = new Options()
+                .addOption(Option.builder("b").desc("B").get())
+                .addOption(Option.builder("a").desc("A").get());
+        final HelpFormatter formatter = HelpFormatter.builder().setComparator(null).get();
+        final List<Option> sorted = formatter.sort(options);
+        assertEquals(Arrays.asList(options.getOption("b"), options.getOption("a")), sorted);
+        assertEquals("[-b] [-a]", formatter.toSyntaxOptions(options));
+    }
 
 }

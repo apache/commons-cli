@@ -208,7 +208,7 @@ public abstract class AbstractHelpFormatter {
     protected AbstractHelpFormatter(final Builder<?, ?> builder) {
         this.helpAppendable = Objects.requireNonNull(builder.getHelpAppendable(), "helpAppendable");
         this.optionFormatBuilder = Objects.requireNonNull(builder.getOptionFormatBuilder(), "optionFormatBuilder");
-        this.comparator = Objects.requireNonNull(builder.getComparator(), "comparator");
+        this.comparator = builder.getComparator();
         this.optionGroupSeparator = Util.defaultValue(builder.getOptionGroupSeparator(), "");
     }
 
@@ -392,7 +392,9 @@ public abstract class AbstractHelpFormatter {
         final List<Option> result = new ArrayList<>();
         if (options != null) {
             options.forEach(result::add);
-            result.sort(comparator);
+            if (comparator != null) {
+                result.sort(comparator);
+            }
         }
         return result;
     }
