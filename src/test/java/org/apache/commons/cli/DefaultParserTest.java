@@ -464,4 +464,21 @@ class DefaultParserTest extends AbstractParserTestCase {
     @Disabled("Test case handled in the parameterized tests as \"DEFAULT behavior\"")
     void testShortOptionConcatenatedQuoteHandling() throws Exception {
     }
+
+    @Test
+    void testStripQuotesShortOptionWithEqualsAndJavaProperty() throws ParseException {
+        final Options opts = new Options();
+        opts.addOption(Option.builder("b").hasArg().get());
+        opts.addOption(Option.builder("D").hasArgs().valueSeparator('=').get());
+
+        final CommandLineParser stripParser = DefaultParser.builder().setStripLeadingAndTrailingQuotes(true).get();
+        final CommandLine cl = stripParser.parse(opts, new String[] { "-b=\"quoted string\"", "-Dkey=\"quoted value\"" });
+        assertEquals("quoted string", cl.getOptionValue("b"));
+        assertEquals("quoted value", cl.getOptionProperties("D").getProperty("key"));
+
+        final CommandLine clDefault = DefaultParser.builder().get()
+                .parse(opts, new String[] { "-b=\"quoted string\"", "-Dkey=\"quoted value\"" });
+        assertEquals("\"quoted string\"", clDefault.getOptionValue("b"));
+        assertEquals("\"quoted value\"", clDefault.getOptionProperties("D").getProperty("key"));
+    }
 }
