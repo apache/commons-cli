@@ -575,7 +575,7 @@ public class DefaultParser implements CommandLineParser {
                 final Option option = options.getOption(opt);
                 if (option != null && option.acceptsArg()) {
                     handleOption(option);
-                    currentOption.processValue(value);
+                    currentOption.processValue(stripLeadingAndTrailingQuotesDefaultOff(value));
                     currentOption = null;
                 } else {
                     handleUnknownToken(hyphenToken);
@@ -583,8 +583,8 @@ public class DefaultParser implements CommandLineParser {
             } else if (isJavaProperty(opt)) {
                 // -SV1=V2 (-Dkey=value)
                 handleOption(options.getOption(opt.substring(0, 1)));
-                currentOption.processValue(opt.substring(1));
-                currentOption.processValue(value);
+                currentOption.processValue(stripLeadingAndTrailingQuotesDefaultOff(opt.substring(1)));
+                currentOption.processValue(stripLeadingAndTrailingQuotesDefaultOff(value));
                 currentOption = null;
             } else {
                 // -L=V or -l=V
