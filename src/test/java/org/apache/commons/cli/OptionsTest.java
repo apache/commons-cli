@@ -62,6 +62,27 @@ class OptionsTest {
     }
 
     @Test
+    void testHasShortOptionRequiresAShortName() {
+        final Options options = new Options();
+        options.addOption(Option.builder().longOpt("import").desc("long name only").get());
+        options.addOption(Option.builder("x").longOpt("export").desc("both names").get());
+        options.addOption(Option.builder("q").desc("short name only").get());
+        // An option that has only a long name is stored under that long name, which is not a short name.
+        assertFalse(options.hasShortOption("import"));
+        assertFalse(options.hasShortOption("--import"));
+        assertTrue(options.hasLongOption("import"));
+        assertTrue(options.hasOption("import"));
+        // An option that has both names answers for its short name only.
+        assertTrue(options.hasShortOption("x"));
+        assertTrue(options.hasShortOption("-x"));
+        assertFalse(options.hasShortOption("export"));
+        assertTrue(options.hasLongOption("export"));
+        // An option that has only a short name.
+        assertTrue(options.hasShortOption("q"));
+        assertFalse(options.hasLongOption("q"));
+    }
+
+    @Test
     void testAddNonConflictingOptions() {
         final Options options1 = new Options();
         final OptionGroup optionGroup1 = new OptionGroup();
