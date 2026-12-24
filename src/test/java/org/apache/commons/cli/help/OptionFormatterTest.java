@@ -97,6 +97,19 @@ class OptionFormatterTest {
     }
 
     @Test
+    void testCopyConstructorOptArgSeparator() {
+        final Option option = Option.builder("o").longOpt("opt").hasArg().get();
+        final OptionFormatter original = OptionFormatter.builder().setOptArgSeparator("=").build(option);
+        assertEquals("[-o=<arg>]", original.toSyntaxOption());
+
+        final OptionFormatter resetSyntax = new OptionFormatter.Builder(original).setSyntaxFormatFunction(null).build(option);
+        assertEquals("[-o=<arg>]", resetSyntax.toSyntaxOption());
+
+        final OptionFormatter changedSep = new OptionFormatter.Builder(original).setOptArgSeparator(":").build(option);
+        assertEquals("[-o:<arg>]", changedSep.toSyntaxOption());
+    }
+
+    @Test
     void testAsSyntaxOption() {
         OptionFormatter underTest;
 

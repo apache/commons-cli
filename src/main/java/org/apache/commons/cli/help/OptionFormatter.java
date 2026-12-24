@@ -89,6 +89,7 @@ public final class OptionFormatter {
             optPrefix = optionFormatter.optPrefix;
             longOptPrefix = optionFormatter.longOptPrefix;
             optSeparator = optionFormatter.optSeparator;
+            optArgSeparator = optionFormatter.optArgSeparator;
             deprecatedFormatFunction = optionFormatter.deprecatedFormatFunction;
             syntaxFormatFunction = optionFormatter.syntaxFormatFunction;
         }
@@ -365,7 +366,7 @@ public final class OptionFormatter {
             final String argName = o.getArgName();
             buff.append(Util.defaultValue(o.getOpt(), o.getLongOpt()));
             if (!Util.isEmpty(argName)) {
-                buff.append(optArgSeparator).append(argName);
+                buff.append(o.optArgSeparator).append(argName);
             }
             final boolean requiredFlg = required == null ? o.isRequired() : required;
             return requiredFlg ? buff.toString() : o.toOptional(buff.toString());
