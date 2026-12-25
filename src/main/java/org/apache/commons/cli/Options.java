@@ -311,15 +311,20 @@ public class Options implements Serializable {
     }
 
     /**
-     * Tests whether the named {@link Option} is a member of this {@link Options}.
+     * Tests whether the named {@link Option} is a member of this {@link Options} and has a short name.
+     * <p>
+     * An {@link Option} that has only a long name is registered under that long name, so finding the name in the short name map is not enough: the option
+     * itself is asked whether it has a short name. This is the same answer {@link #hasLongOption(String)} gives for an option that has only a short name.
+     * </p>
      *
      * @param opt short name of the {@link Option}.
-     * @return true if the named {@link Option} is a member of this {@link Options}.
+     * @return true if the named {@link Option} is a member of this {@link Options} and has a short name.
      * @since 1.3
      */
     public boolean hasShortOption(final String opt) {
         final String clean = Util.stripLeadingHyphens(opt);
-        return shortOpts.containsKey(clean);
+        final Option option = shortOpts.get(clean);
+        return option != null && option.getOpt() != null;
     }
 
     /**

@@ -161,6 +161,17 @@ class DefaultParserTest extends AbstractParserTestCase {
     }
 
     @Test
+    void testLongNameOnlyOptionAfterSingleHyphen() throws ParseException {
+        final Options options = new Options();
+        options.addOption(Option.builder().longOpt("import").desc("long name only").get());
+        options.addOption(Option.builder("x").longOpt("export").desc("both names").get());
+        assertTrue(new DefaultParser().parse(options, new String[] { "-import" }).hasOption("import"));
+        assertTrue(new DefaultParser().parse(options, new String[] { "--import" }).hasOption("import"));
+        assertTrue(new DefaultParser().parse(options, new String[] { "-export" }).hasOption("export"));
+        assertTrue(new DefaultParser().parse(options, new String[] { "-x" }).hasOption("x"));
+    }
+
+    @Test
     void testBuilder() {
         // @formatter:off
         final Builder builder = DefaultParser.builder()
