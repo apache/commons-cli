@@ -146,8 +146,13 @@ public class Options implements Serializable {
      *
      * @param optionGroup The OptionGroup that is to be added.
      * @return The resulting Options instance.
+     * @throws IllegalArgumentException if an option in the group has a name that is already used by an option of this
+     *         instance, matching the behavior of {@link #addOptions(Options)}.
      */
     public Options addOptionGroup(final OptionGroup optionGroup) {
+        for (final Option option : optionGroup.getOptions()) {
+            checkDuplicateKey(option);
+        }
         if (optionGroup.isRequired()) {
             requiredOpts.add(optionGroup);
         }
@@ -162,6 +167,26 @@ public class Options implements Serializable {
             optionGroups.put(key, optionGroup);
         });
         return this;
+    }
+
+    /**
+     * Rejects an option whose short or long name is already taken by a different option of this instance.
+     *
+     * @param option The option that is about to be added.
+     * @throws IllegalArgumentException if a name of the option is already used by another option.
+     */
+    private void checkDuplicateKey(final Option option) {
+        final Option existing = getOption(option.getKey());
+        if (existing != null && existing != option) {
+            throw new IllegalArgumentException("Duplicate key: " + option.getKey());
+        }
+        final String longOpt = option.getLongOpt();
+        if (longOpt != null) {
+            final Option existingLong = getOption(longOpt);
+            if (existingLong != null && existingLong != option) {
+                throw new IllegalArgumentException("Duplicate key: " + longOpt);
+            }
+        }
     }
 
     /**
