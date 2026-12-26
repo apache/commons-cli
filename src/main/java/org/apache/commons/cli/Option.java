@@ -727,11 +727,11 @@ public class Option implements Cloneable, Serializable {
     }
 
     /**
-     * Gets the specified value of this Option or {@code null} if there is no value.
+     * Gets the value at the specified zero-based index.
      *
-     * @param index The index of the value to be returned.
-     * @return The specified value of this Option or {@code null} if there is no value.
-     * @throws IndexOutOfBoundsException if index is less than 1 or greater than the number of the values for this Option.
+     * @param index The zero-based index of the value to return.
+     * @return The specified value, or {@code null} if this option has no values.
+     * @throws IndexOutOfBoundsException if this option has values and the index is negative or greater than or equal to the number of values.
      */
     public String getValue(final int index) throws IndexOutOfBoundsException {
         return isValuesEmpty() ? null : values.get(index);

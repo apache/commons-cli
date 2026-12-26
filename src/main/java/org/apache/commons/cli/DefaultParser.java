@@ -160,26 +160,33 @@ public class DefaultParser implements CommandLineParser {
     }
 
     /**
-     * Enumerates possible actions that may be done when "non option" is discovered during parsing.
+     * Specifies how the parser handles unrecognized options and arguments that are not option values.
+     *
+     * <p>
+     * A lone {@code -} is an ordinary argument unless an option consumes it as a value. The parser consumes the end-of-options marker {@code --}
+     * and stops processing options. Once option processing stops, the parser adds all subsequent tokens, including {@code --}, to the argument list.
+     * </p>
      *
      * @since 1.10.0
      */
     public enum NonOptionAction {
 
         /**
-         * Parsing continues and current token is ignored.
+         * Ignores unrecognized options, retains ordinary arguments, and continues parsing.
          */
         IGNORE,
         /**
-         * Parsing continues and current token is added to command line arguments.
+         * Adds unrecognized options and ordinary arguments to the argument list and continues parsing.
          */
         SKIP,
         /**
-         * Parsing will stop and remaining tokens are added to command line arguments. Equivalent of {@code stopAtNonOption = true}.
+         * Stops option processing at the first unrecognized option or ordinary argument. Adds it and all subsequent tokens to the argument list.
+         * Equivalent to {@code stopAtNonOption = true}.
          */
         STOP,
         /**
-         * Parsing will abort and exception is thrown. Equivalent of {@code stopAtNonOption = false}.
+         * Throws {@link UnrecognizedOptionException} for an unrecognized option. Adds ordinary arguments to the argument list and continues parsing.
+         * Equivalent to {@code stopAtNonOption = false}.
          */
         THROW;
     }
@@ -383,21 +390,18 @@ public class DefaultParser implements CommandLineParser {
     }
 
     /**
-     * Breaks {@code token} into its constituent parts using the following algorithm.
-     * <ul>
-     * <li>ignore the first character ("<strong>-</strong>")</li>
-     * <li>for each remaining character check if an {@link Option} exists with that id.</li>
-     * <li>if an {@link Option} does exist then add that character prepended with "<strong>-</strong>" to the list of processed tokens.</li>
-     * <li>if the {@link Option} can have an argument value and there are remaining characters in the token then add the remaining characters as a token to the
-     * list of processed tokens.</li>
-     * <li>if an {@link Option} does <strong>NOT</strong> exist <strong>AND</strong> {@code stopAtNonOption} <strong>IS</strong> set then add the special token
-     * "<strong>--</strong>" followed by the remaining characters and also the remaining tokens directly to the processed tokens list.</li>
-     * <li>if an {@link Option} does <strong>NOT</strong> exist <strong>AND</strong> {@code stopAtNonOption} <strong>IS NOT</strong> set then add that character
-     * prepended with "<strong>-</strong>".</li>
-     * </ul>
+     * Processes concatenated short options from left to right, starting after the leading hyphen.
+     * If an option accepts an argument and characters remain, the remaining characters supply its value.
      *
-     * @param token The current token to be <strong>burst</strong> at the first non-Option encountered.
-     * @throws ParseException if there are any problems encountered while parsing the command line token.
+     * <p>
+     * At the first unrecognized option, this method passes the original token to {@link #handleUnknownToken(String)}, except when
+     * {@link NonOptionAction#STOP} applies and at least one option in the token has already been recognized. In that case, it passes only the
+     * unprocessed suffix. For example, if {@code a} is a flag and {@code z} is unknown, parsing {@code -azc} with {@code STOP} records
+     * {@code a} and adds {@code zc} to the argument list without inserting a {@code --} marker.
+     * </p>
+     *
+     * @param token The token containing the short options, including the leading hyphen.
+     * @throws ParseException if the token cannot be parsed.
      */
     protected void handleConcatenatedOptions(final String token) throws ParseException {
         for (int i = 1; i < token.length(); i++) {
@@ -631,11 +635,13 @@ public class DefaultParser implements CommandLineParser {
     }
 
     /**
-     * Handles an unknown token. If the token starts with a dash an UnrecognizedOptionException is thrown. Otherwise the token is added to the arguments of the
-     * command line. If the stopAtNonOption flag is set, this stops the parsing and the remaining tokens are added as-is in the arguments of the command line.
+     * Handles an unrecognized option or ordinary argument according to the configured {@link NonOptionAction}.
+     * This method treats a token starting with a hyphen and containing at least one more character as an unrecognized option.
+     * All other tokens, including a lone {@code -}, are added to the argument list.
      *
      * @param token The command line token to handle.
-     * @throws ParseException if parsing should fail.
+     * @throws UnrecognizedOptionException if the token is an unrecognized option and the action is {@link NonOptionAction#THROW}.
+     * @throws ParseException if parsing otherwise fails.
      * @since 1.10.0
      */
     protected void handleUnknownToken(final String token) throws ParseException {
