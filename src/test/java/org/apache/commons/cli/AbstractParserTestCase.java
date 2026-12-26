@@ -29,6 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Properties;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -506,6 +507,29 @@ public abstract class AbstractParserTestCase {
 
         final List<?> argsleft = cl.getArgList();
         assertEquals(0, argsleft.size(), "Should be no arg left");
+    }
+
+    @Test
+    void testPropertyOptionClonesOnlyEnabledFlags() throws ParseException {
+        final AtomicInteger cloneCount = new AtomicInteger();
+        final Option flag = new Option("f", false, "Flag") {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            public Object clone() {
+                cloneCount.incrementAndGet();
+                return super.clone();
+            }
+        };
+        final Options options = new Options().addOption(flag);
+        final Properties properties = new Properties();
+        properties.setProperty("f", "false");
+        assertFalse(parse(parser, options, null, properties).hasOption("f"));
+        assertEquals(0, cloneCount.get());
+
+        properties.setProperty("f", "true");
+        assertTrue(parse(parser, options, null, properties).hasOption("f"));
+        assertEquals(1, cloneCount.get());
     }
 
     @Test

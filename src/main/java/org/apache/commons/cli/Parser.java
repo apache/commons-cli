@@ -282,22 +282,19 @@ public abstract class Parser implements CommandLineParser {
             final OptionGroup optionGroup = options.getOptionGroup(opt);
             final boolean selected = optionGroup != null && optionGroup.isSelected();
             if (!cmd.hasOption(option) && !selected) {
-                // get the value from the properties instance
                 final String value = properties.getProperty(option);
+                final boolean hasArg = opt.hasArg();
+                if (!hasArg && !("yes".equalsIgnoreCase(value) || "true".equalsIgnoreCase(value) || "1".equals(value))) {
+                    continue;
+                }
                 // Clone the option as in processOption() so later parses cannot change previously parsed values.
                 final Option copy = (Option) opt.clone();
-                if (copy.hasArg()) {
-                    if (copy.isValuesEmpty()) {
-                        try {
-                            copy.processValue(value);
-                        } catch (final RuntimeException exp) { // NOPMD
-                            // if we cannot add the value don't worry about it
-                        }
+                if (hasArg && copy.isValuesEmpty()) {
+                    try {
+                        copy.processValue(value);
+                    } catch (final RuntimeException exp) { // NOPMD
+                        // if we cannot add the value don't worry about it
                     }
-                } else if (!("yes".equalsIgnoreCase(value) || "true".equalsIgnoreCase(value) || "1".equalsIgnoreCase(value))) {
-                    // if the value is not yes, true or 1 then don't add the
-                    // option to the CommandLine
-                    continue;
                 }
                 cmd.addOption(copy);
                 updateRequiredOptions(copy);
