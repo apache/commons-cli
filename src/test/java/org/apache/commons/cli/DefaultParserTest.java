@@ -17,6 +17,7 @@
 
 package org.apache.commons.cli;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -38,6 +39,8 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.ArgumentsProvider;
 import org.junit.jupiter.params.provider.ArgumentsSource;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class DefaultParserTest extends AbstractParserTestCase {
 
@@ -152,6 +155,13 @@ class DefaultParserTest extends AbstractParserTestCase {
                     )
             );
         }
+    }
+
+    private static Stream<Arguments> zeroArgsNonOptionActions() {
+        return Stream.of(
+                Arguments.of(DefaultParser.NonOptionAction.IGNORE, true, new String[0]),
+                Arguments.of(DefaultParser.NonOptionAction.SKIP, true, new String[] { "-o=x" }),
+                Arguments.of(DefaultParser.NonOptionAction.STOP, false, new String[] { "-o=x", "-a" }));
     }
 
     @Override
@@ -475,5 +485,37 @@ class DefaultParserTest extends AbstractParserTestCase {
     @Test
     @Disabled("Test case handled in the parameterized tests as \"DEFAULT behavior\"")
     void testShortOptionConcatenatedQuoteHandling() throws Exception {
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "-o", "--opt" })
+    void testZeroArgsLeavesNextTokenPositional(final String token) throws ParseException {
+        final Option option = Option.builder("o").longOpt("opt").optionalArg(true).numberOfArgs(0).get();
+        final CommandLine line = parser.parse(new Options().addOption(option), new String[] { token, "x" });
+        assertTrue(line.hasOption("o"));
+        assertNull(line.getOptionValue("o"));
+        assertArrayEquals(new String[] { "x" }, line.getArgs());
+    }
+
+    @ParameterizedTest
+    @MethodSource("zeroArgsNonOptionActions")
+    void testZeroArgsNonOptionAction(final DefaultParser.NonOptionAction action, final boolean hasFlag, final String[] expectedArgs) throws ParseException {
+        final Option option = Option.builder("o").numberOfArgs(0).optionalArg(true).get();
+        final Options options = new Options().addOption(option).addOption("a", "Flag");
+        final CommandLine line = new DefaultParser().parse(options, null, action, "-o=x", "-a");
+        assertFalse(line.hasOption("o"));
+        assertEquals(hasFlag, line.hasOption("a"));
+        assertArrayEquals(expectedArgs, line.getArgs());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "-o=x", "--opt=x", "-opt=x", "-ox", "-optxy" })
+    void testZeroArgsRejectsAttachedValue(final String token) {
+        final Option option = new Option("o", "opt", false, "Flag");
+        option.setArgs(0);
+        option.setOptionalArg(true);
+        final Options options = new Options().addOption(option);
+        final UnrecognizedOptionException exception = assertThrows(UnrecognizedOptionException.class, () -> parser.parse(options, new String[] { token }));
+        assertEquals(token, exception.getOption());
     }
 }

@@ -262,10 +262,11 @@ public class Option implements Cloneable, Serializable {
         }
 
         /**
-         * Sets the number of argument values the Option can take.
+         * Sets the number of argument values this option can take.
          *
-         * @param argCount The number of argument values
-         * @return this builder.
+         * @param argCount The number of values, {@code 0} for no values, or {@link Option#UNLIMITED_VALUES} for any number of values.
+         * @return This builder.
+         * @see #optionalArg(boolean)
          */
         public Builder numberOfArgs(final int argCount) {
             this.argCount = argCount;
@@ -290,7 +291,7 @@ public class Option implements Cloneable, Serializable {
          *
          * <p>
          * Setting this to {@code true} sets the argument count to one if it is {@link Option#UNINITIALIZED}.
-         * Explicit counts are preserved. Setting this to {@code false} leaves the count unchanged.
+         * An explicit count is preserved, including {@code 0}, which allows no values. Setting this to {@code false} leaves the count unchanged.
          * </p>
          *
          * @param optionalArg Whether the option's argument is optional.
@@ -532,13 +533,14 @@ public class Option implements Cloneable, Serializable {
     }
 
     /**
-     * Tests whether the option can accept more arguments.
+     * Tests whether this option can accept another argument value.
      *
-     * @return false if the maximum number of arguments is reached.
+     * @return {@code true} if the option takes arguments and has room for another value.
      * @since 1.3
+     * @see #hasArg()
      */
     boolean acceptsArg() {
-        return (hasArg() || hasArgs() || hasOptionalArg()) && (argCount <= 0 || values.size() < argCount);
+        return hasArg() && (argCount == UNLIMITED_VALUES || values.size() < argCount);
     }
 
     /**
@@ -629,16 +631,10 @@ public class Option implements Cloneable, Serializable {
     }
 
     /**
-     * Gets the number of argument values this Option can take.
+     * Gets the number of argument values this option can take.
      *
-     * <p>
-     * A value equal to the constant {@link #UNINITIALIZED} (= -1) indicates the number of arguments has not been specified. A value equal to the constant
-     * {@link #UNLIMITED_VALUES} (= -2) indicates that this options takes an unlimited amount of values.
-     * </p>
-     *
-     * @return num the number of argument values.
-     * @see #UNINITIALIZED
-     * @see #UNLIMITED_VALUES
+     * @return The number of values, {@code 0} for no values, {@link #UNINITIALIZED} if unspecified, or {@link #UNLIMITED_VALUES} for any number of values.
+     * @see #setArgs(int)
      */
     public int getArgs() {
         return argCount;
@@ -838,9 +834,10 @@ public class Option implements Cloneable, Serializable {
     }
 
     /**
-     * Tests whether this Option can have an optional argument.
+     * Tests whether this option's argument is marked as optional.
      *
-     * @return whether this Option can have an optional argument.
+     * @return Whether the argument is marked as optional, even if the argument count is {@code 0}.
+     * @see #hasArg()
      */
     public boolean hasOptionalArg() {
         return optionalArg;
@@ -941,9 +938,10 @@ public class Option implements Cloneable, Serializable {
     }
 
     /**
-     * Sets the number of argument values this Option can take.
+     * Sets the number of argument values this option can take.
      *
-     * @param num The number of argument values.
+     * @param num The number of values, {@code 0} for no values, or {@link #UNLIMITED_VALUES} for any number of values.
+     * @see #setOptionalArg(boolean)
      */
     public void setArgs(final int num) {
         this.argCount = num;
@@ -988,7 +986,7 @@ public class Option implements Cloneable, Serializable {
      *
      * <p>
      * Setting this to {@code true} sets the argument count to one if it is {@link #UNINITIALIZED}.
-     * Explicit counts are preserved. Setting this to {@code false} leaves the count unchanged.
+     * An explicit count is preserved, including {@code 0}, which allows no values. Setting this to {@code false} leaves the count unchanged.
      * </p>
      *
      * @param optionalArg Whether this option's argument is optional.

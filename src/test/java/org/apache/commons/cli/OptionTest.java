@@ -102,6 +102,31 @@ class OptionTest {
         return (Option) ois.readObject();
     }
 
+    @ParameterizedTest
+    @ValueSource(ints = { 1, 2, Option.UNLIMITED_VALUES })
+    void testAcceptsArgWithOptionalValues(final int count) {
+        final Option option = Option.builder("o").numberOfArgs(count).optionalArg(true).get();
+        final int values = count == Option.UNLIMITED_VALUES ? 3 : count;
+        for (int i = 0; i < values; i++) {
+            assertTrue(option.acceptsArg());
+            option.processValue("x");
+        }
+        assertEquals(count == Option.UNLIMITED_VALUES, option.acceptsArg());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = { false, true })
+    void testAcceptsArgWithZeroArgs(final boolean optional) {
+        final Option option = new Option("o", null);
+        option.setOptionalArg(optional);
+        option.setArgs(0);
+        assertFalse(option.hasArg());
+        assertFalse(option.acceptsArg());
+        assertThrows(IllegalArgumentException.class, () -> option.processValue("x"));
+        assertFalse(Option.builder("o").optionalArg(optional).numberOfArgs(0).get().acceptsArg());
+        assertFalse(Option.builder("o").numberOfArgs(0).optionalArg(optional).get().acceptsArg());
+    }
+
     @Test
     void testAddValue() {
         final Option option = new Option("f", null);
@@ -357,9 +382,11 @@ class OptionTest {
         option.setOptionalArg(true);
         assertEquals(count, option.getArgs());
         assertTrue(option.hasOptionalArg());
+        assertEquals(count != 0, option.acceptsArg());
         option.setOptionalArg(false);
         assertEquals(count, option.getArgs());
         assertFalse(option.hasOptionalArg());
+        assertEquals(count != 0, option.acceptsArg());
     }
 
     @Test

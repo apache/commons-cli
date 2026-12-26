@@ -48,6 +48,7 @@
       <action type="fix" dev="ggregory" due-to="Gary Gregory" issue="CLI-221">Document how to parse comma-separated values from a single option argument while preserving positional arguments.</action>
       <action type="fix" dev="ggregory" due-to="Naveed Khan, Gary Gregory">Fix incorrect wrapping of short multiline list entries in TextHelpAppendable.appendList() (#442).</action>
       <action type="fix" dev="ggregory" due-to="Naveed Khan, Gary Gregory">Fix NegativeArraySizeException when HelpFormatter displays the Since column with short option names or no options (#443).</action>
+      <action type="fix" dev="ggregory" due-to="Gary Gregory">Prevent NullPointerException in DefaultParser when an option has an optional argument and an explicit argument count of zero.</action>
       <!-- ADD -->
       <action type="fix" dev="ggregory" due-to="Elric, Gary Gregory">Add AbstractHelpFormatter.printHelp(String, Options).</action>
       <!-- UPDATE -->
