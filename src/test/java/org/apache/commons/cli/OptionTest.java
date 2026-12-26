@@ -32,6 +32,8 @@ import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class OptionTest {
 
@@ -330,6 +332,34 @@ class OptionTest {
         assertEquals(Converter.DATE, option.getConverter());
         roundtrip = roundTrip(option);
         assertEquals(Converter.DEFAULT, roundtrip.getConverter());
+    }
+
+    @Test
+    void testSetOptionalArgInitializesArgumentCount() {
+        final Option option = new Option("f", null);
+        option.setOptionalArg(false);
+        assertEquals(Option.UNINITIALIZED, option.getArgs());
+        option.setOptionalArg(true);
+        assertEquals(1, option.getArgs());
+        assertTrue(option.hasArg());
+        assertTrue(option.hasOptionalArg());
+        option.setOptionalArg(false);
+        assertEquals(1, option.getArgs());
+        assertFalse(option.hasOptionalArg());
+        assertTrue(option.requiresArg());
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = { 0, 1, 2, Option.UNLIMITED_VALUES })
+    void testSetOptionalArgPreservesArgumentCount(final int count) {
+        final Option option = new Option("f", null);
+        option.setArgs(count);
+        option.setOptionalArg(true);
+        assertEquals(count, option.getArgs());
+        assertTrue(option.hasOptionalArg());
+        option.setOptionalArg(false);
+        assertEquals(count, option.getArgs());
+        assertFalse(option.hasOptionalArg());
     }
 
     @Test

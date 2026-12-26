@@ -37,6 +37,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.ArgumentsProvider;
 import org.junit.jupiter.params.provider.ArgumentsSource;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class DefaultParserTest extends AbstractParserTestCase {
 
@@ -457,6 +458,17 @@ class DefaultParserTest extends AbstractParserTestCase {
         final Properties second = new Properties();
         second.setProperty("o", "second");
         assertEquals("second", defaultParser.parse(options, new String[0], second).getOptionValue("o"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "--tee=x, x", "-T=x, x", "-teexy, xy", "-Tx, x", "--tee x, x", "-T x, x", "--tee,", "-T," })
+    void testSetOptionalArg(final String input, final String expected) throws ParseException {
+        final Option option = new Option("T", "tee", false, "Optional argument");
+        option.setOptionalArg(true);
+        final CommandLine line = new DefaultParser().parse(new Options().addOption(option), input.split(" "));
+        assertTrue(line.hasOption("T"));
+        assertEquals(expected, line.getOptionValue("T"));
+        assertTrue(line.getArgList().isEmpty());
     }
 
     @Override

@@ -275,10 +275,17 @@ public class Option implements Cloneable, Serializable {
         }
 
         /**
-         * Sets whether the Option can have an optional argument.
+         * Sets whether the option's argument is optional.
          *
-         * @param optionalArg specifies whether the Option can have an optional argument.
-         * @return this builder.
+         * <p>
+         * Setting this to {@code true} sets the argument count to one if it is {@link Option#UNINITIALIZED}.
+         * Explicit counts are preserved. Setting this to {@code false} leaves the count unchanged.
+         * </p>
+         *
+         * @param optionalArg Whether the option's argument is optional.
+         * @return This builder.
+         * @see #numberOfArgs(int)
+         * @see Option#setOptionalArg(boolean)
          */
         public Builder optionalArg(final boolean optionalArg) {
             if (optionalArg && argCount == UNINITIALIZED) {
@@ -776,9 +783,10 @@ public class Option implements Cloneable, Serializable {
     }
 
     /**
-     * Tests whether this Option requires an argument.
+     * Tests whether this option takes a required or optional argument.
      *
-     * @return boolean flag indicating if an argument is required.
+     * @return Whether this option takes an argument.
+     * @see #hasOptionalArg()
      */
     public boolean hasArg() {
         return argCount > 0 || argCount == UNLIMITED_VALUES;
@@ -963,11 +971,21 @@ public class Option implements Cloneable, Serializable {
     }
 
     /**
-     * Sets whether this Option can have an optional argument.
+     * Sets whether this option's argument is optional.
      *
-     * @param optionalArg specifies whether the Option can have an optional argument.
+     * <p>
+     * Setting this to {@code true} sets the argument count to one if it is {@link #UNINITIALIZED}.
+     * Explicit counts are preserved. Setting this to {@code false} leaves the count unchanged.
+     * </p>
+     *
+     * @param optionalArg Whether this option's argument is optional.
+     * @see #setArgs(int)
+     * @see Builder#optionalArg(boolean)
      */
     public void setOptionalArg(final boolean optionalArg) {
+        if (optionalArg && argCount == UNINITIALIZED) {
+            argCount = 1;
+        }
         this.optionalArg = optionalArg;
     }
 
