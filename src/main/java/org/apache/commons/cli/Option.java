@@ -983,6 +983,11 @@ public class Option implements Cloneable, Serializable {
     /**
      * Sets the type of this Option.
      *
+     * <p>
+     * Changing the type leaves any explicitly assigned converter in place. If no converter is assigned, {@link #getConverter()} returns the default
+     * converter for the new type. To clear an explicitly assigned converter, pass {@code null} to {@link #setConverter(Converter)}.
+     * </p>
+     *
      * @param type The type of this Option.
      * @since 1.3
      */

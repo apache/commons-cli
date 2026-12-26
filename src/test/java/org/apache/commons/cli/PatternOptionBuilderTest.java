@@ -17,6 +17,7 @@
 
 package org.apache.commons.cli;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -35,6 +36,8 @@ import java.util.Date;
 import java.util.Vector;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Test case for the PatternOptionBuilder class.
@@ -75,6 +78,17 @@ class PatternOptionBuilderTest {
         assertNull(line.getOptionObject("f"), "option f parsed");
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = { "m*", "a:m*", "m*b", "a:m*b" })
+    void testFilesPattern(final String pattern) throws ParseException {
+        final Options options = PatternOptionBuilder.parsePattern(pattern);
+        assertEquals(File[].class, options.getOption("m").getType());
+        final CommandLine line = new DefaultParser().parse(options, new String[] { "-m", "test*" });
+        assertEquals("test*", line.getOptionValue("m"));
+        assertThrows(UnsupportedOperationException.class, () -> line.getParsedOptionValue("m"));
+        assertThrows(UnsupportedOperationException.class, () -> line.getParsedOptionValues("m"));
+    }
+
     @Test
     void testNumberPattern() throws Exception {
         final Options options = PatternOptionBuilder.parsePattern("n%d%x%");
@@ -87,6 +101,15 @@ class PatternOptionBuilderTest {
         assertEquals(Double.class, line.getOptionObject("d").getClass(), "d object class");
         assertEquals(Double.valueOf(2.1), line.getOptionObject("d"), "d value");
         assertNull(line.getOptionObject("x"), "x object");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "a:n%", "a:n%b" })
+    void testNumberPatternConversion(final String pattern) throws ParseException {
+        final Options options = PatternOptionBuilder.parsePattern(pattern);
+        final CommandLine line = new DefaultParser().parse(options, new String[] { "-n", "4.5" });
+        assertEquals(Double.valueOf(4.5), line.<Number>getParsedOptionValue("n"));
+        assertArrayEquals(new Number[] { 4.5 }, line.getParsedOptionValues("n"));
     }
 
     @Test

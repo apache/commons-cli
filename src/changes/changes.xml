@@ -43,6 +43,7 @@
       <action type="fix" dev="ggregory" due-to="Gary Gregory">Prevent legacy parsers from changing property values in earlier CommandLine results when reusing the same Options (f007).</action>
       <action type="fix" dev="ggregory" due-to="Gary Gregory">Reject ISO control characters and Unicode format characters in short and long option names (f014).</action>
       <action type="fix" dev="ggregory" due-to="Gary Gregory">Fix an infinite loop in TextHelpAppendable when the available wrapping width is one character (f016).</action>
+      <action type="fix" dev="ggregory" due-to="Gary Gregory">Preserve the converter for the final option in PatternOptionBuilder.parsePattern(String) (f017).</action>
       <!-- ADD -->
       <action type="fix" dev="ggregory" due-to="Elric, Gary Gregory">Add AbstractHelpFormatter.printHelp(String, Options).</action>
       <!-- UPDATE -->

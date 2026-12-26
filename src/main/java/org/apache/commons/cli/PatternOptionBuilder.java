@@ -66,6 +66,10 @@ import java.util.Map;
  * <td>h&lt;</td>
  * <td>-h [file name] (opens the existing file for reading when the value is converted; the caller must close the stream)</td>
  * </tr>
+ * <tr>
+ * <td>i*</td>
+ * <td>-i [files] (conversion to {@link #FILES_VALUE File[]} is not supported)</td>
+ * </tr>
  * </table>
  *
  * <p>
@@ -129,6 +133,11 @@ public class PatternOptionBuilder {
 
     /**
      * File array class.
+     *
+     * <p>
+     * The {@code *} pattern specifies this type. Its converter throws {@link UnsupportedOperationException} when asked to convert a value.
+     * Use {@link CommandLine#getOptionValue(String)} to retrieve the original string.
+     * </p>
      */
     public static final Class<File[]> FILES_VALUE = File[].class;
 
@@ -143,6 +152,17 @@ public class PatternOptionBuilder {
     private static final Converter<?, UnsupportedOperationException> UNSUPPORTED = s -> {
         throw new UnsupportedOperationException("Not yet implemented");
     };
+
+    private static Option createOption(final char opt, final boolean required, final Class<?> type, final Converter<?, ?> converter) {
+        // @formatter:off
+        return Option.builder(String.valueOf(opt))
+                .hasArg(type != null)
+                .required(required)
+                .type(type)
+                .converter(converter)
+                .get();
+        // @formatter:on
+    }
 
     /**
      * Gets the class that {@code ch} represents.
@@ -201,6 +221,11 @@ public class PatternOptionBuilder {
     /**
      * Parses the pattern into an {@link Options} instance.
      *
+     * <p>
+     * This method assigns a converter to each option. Changing the option's type with {@link Option#setType(Class)} leaves that converter in place.
+     * Use {@link Option#setConverter(Converter)} to replace it, or pass {@code null} to use the default converter for the option's type.
+     * </p>
+     *
      * @param pattern The pattern string.
      * @return The {@link Options} instance.
      */
@@ -219,16 +244,7 @@ public class PatternOptionBuilder {
             // details about it
             if (!isValueCode(ch)) {
                 if (opt != Char.SP) {
-                    // @formatter:off
-                    final Option option = Option.builder(String.valueOf(opt))
-                            .hasArg(type != null)
-                            .required(required)
-                            .type(type)
-                            .converter(converter)
-                            .get();
-                    // @formatter:on
-                    // we have a previous one to deal with
-                    options.addOption(option);
+                    options.addOption(createOption(opt, required, type, converter));
                     required = false;
                     type = null;
                     converter = Converter.DEFAULT;
@@ -247,10 +263,7 @@ public class PatternOptionBuilder {
         }
 
         if (opt != Char.SP) {
-            final Option option = Option.builder(String.valueOf(opt)).hasArg(type != null).required(required).type(type).get();
-
-            // we have a final one to deal with
-            options.addOption(option);
+            options.addOption(createOption(opt, required, type, converter));
         }
 
         return options;
