@@ -63,14 +63,19 @@ public class TextHelpAppendable extends FilterHelpAppendable {
     // @formatter:on
 
     /**
-     * Finds the next text wrap position after {@code startPos} for the text in {@code text} with the column width {@code width}. The wrap point is the last
-     * position before startPos+width having a whitespace character (space, \n, \r). If there is no whitespace character before startPos+width, it will return
-     * startPos+width.
+     * Finds the next wrap position in the text starting at {@code startPos}.
      *
-     * @param text     The text being searched for the wrap position
-     * @param width    width of the wrapped text
-     * @param startPos position from which to start the lookup whitespace character
-     * @return position on which the text must be wrapped or @{code text.length()} if the wrap position is at the end of the text.
+     * <p>
+     * An explicit line break within the width takes precedence. If the remaining text fits, the wrap position is the end of the text. Otherwise, the
+     * method looks for the last whitespace after {@code startPos} up to and including {@code startPos + width}. If none is found, it takes
+     * {@code width - 1} characters, with a minimum of one.
+     * </p>
+     *
+     * @param text The text to wrap.
+     * @param width The maximum line width.
+     * @param startPos The index at which to start wrapping.
+     * @return The exclusive end index of the line, which can equal {@code startPos} if the line starts with a break character.
+     * @throws IllegalArgumentException if {@code width} is less than one.
      */
     public static int indexOfWrap(final CharSequence text, final int width, final int startPos) {
         if (width < 1) {
@@ -99,8 +104,8 @@ public class TextHelpAppendable extends FilterHelpAppendable {
                 break;
             }
         }
-        // if we found it return it, otherwise just chop at limit
-        return pos > startPos ? pos : limit - 1;
+        // A hard wrap must consume at least one character, even when the available width is one.
+        return pos > startPos ? pos : Math.max(startPos + 1, limit - 1);
     }
 
     /**
@@ -301,11 +306,12 @@ public class TextHelpAppendable extends FilterHelpAppendable {
     }
 
     /**
-     * Creates a queue comprising strings extracted from columnData where the alignment and length are determined by the style.
+     * Wraps and pads the column text according to the specified style.
      *
-     * @param columnData The string to wrap
-     * @param style      The TextStyle to guide the wrapping.
-     * @return A queue of the string wrapped.
+     * @param columnData The text to wrap.
+     * @param style The style to apply.
+     * @return The formatted lines in display order.
+     * @throws IllegalArgumentException if a line has less than one character of available width after accounting for indentation.
      */
     protected Queue<String> makeColumnQueue(final CharSequence columnData, final TextStyle style) {
         final String lpad = Util.repeatSpace(style.getLeftPad());
@@ -426,6 +432,11 @@ public class TextHelpAppendable extends FilterHelpAppendable {
 
     /**
      * Sets the maximum width for the output.
+     *
+     * <p>
+     * The width is checked when wrapping text. Each line needs at least one character of available width. For continuation lines, the available width
+     * is the maximum width minus the indent. To wrap at width one, set the {@linkplain #setIndent(int) indent} to zero.
+     * </p>
      *
      * @param maxWidth The maximum width for the output.
      */

@@ -32,7 +32,9 @@ import org.apache.commons.io.IOUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Tests {@link TextHelpAppendable}.
@@ -240,6 +242,18 @@ final class TextHelpAppendableTest {
         assertEquals(expected, actual, "no rows test failed");
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = { "", "H" })
+    void testAppendTableWithSingleCharacterColumn(final String header) throws IOException {
+        underTest.setLeftPad(0);
+        underTest.setMaxWidth(1);
+        final TextStyle style = TextStyle.builder().setMaxWidth(3).setIndent(1).get();
+        final TableDefinition table = TableDefinition.from(null, Collections.singletonList(style), Collections.singletonList(header),
+                Collections.singletonList(Collections.singletonList("abc")));
+        underTest.appendTable(table);
+        assertEquals(String.join(System.lineSeparator(), header.isEmpty() ? " " : header, "a", "b", "c", "", ""), sb.toString());
+    }
+
     @Test
     void testAppendTitle() throws IOException {
         final String[] expected = { " Hello World", " ###########", "" };
@@ -265,6 +279,12 @@ final class TextHelpAppendableTest {
         assertEquals(TextHelpAppendable.DEFAULT_INDENT, builder.getIndent(), "Default indent value was changed, some tests may fail");
         assertEquals(TextHelpAppendable.DEFAULT_LEFT_PAD, builder.getLeftPad(), "Default left pad value was changed, some tests may fail");
         assertEquals(TextHelpAppendable.DEFAULT_WIDTH, builder.getMaxWidth(), "Default width value was changed, some tests may fail");
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "0, 1", "1, 2", "2, 3", "3, 3" })
+    void testIndexOfWrapAtWidthOne(final int start, final int expected) {
+        assertEquals(expected, TextHelpAppendable.indexOfWrap("abc", 1, start));
     }
 
     @Test
@@ -343,6 +363,13 @@ final class TextHelpAppendableTest {
         assertEquals(expected, result, "right aligned failed");
     }
 
+    @ParameterizedTest
+    @CsvSource({ "1, 0, 'a', 'b', 'c'", "2, 1, 'a ', ' b', ' c'" })
+    void testMakeColumnQueueWithEffectiveWidthOne(final int width, final int indent, final String first, final String second, final String third) {
+        final TextStyle style = TextStyle.builder().setMaxWidth(width).setIndent(indent).get();
+        assertEquals(Arrays.asList(first, second, third), new ArrayList<>(underTest.makeColumnQueue("abc", style)));
+    }
+
     @Test
     void testMakeColumnQueueWithMultipleTrailingLineBreaks() {
         // this test should work with any n>1 multiple trailing characters from TestHelpAppendable.BREAK_CHAR_SET.
@@ -418,6 +445,25 @@ final class TextHelpAppendableTest {
         underTest.printWrapped(text);
         actual = IOUtils.readLines(new StringReader(sb.toString()));
         assertEquals(expected, actual, "default format aligned failed");
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "1, 0", "2, 1" })
+    void testPrintWrappedWithEffectiveWidthOne(final int width, final int indent) throws IOException {
+        underTest.setLeftPad(0);
+        underTest.setMaxWidth(width);
+        underTest.setIndent(indent);
+        underTest.printWrapped("abc");
+        final String pad = indent == 0 ? "" : " ";
+        assertEquals(String.join(System.lineSeparator(), "a", pad + "b", pad + "c", ""), sb.toString());
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "0, 0", "-1, 0", "2, 2", "2, 3" })
+    void testPrintWrappedWithInvalidWidth(final int width, final int indent) {
+        underTest.setMaxWidth(width);
+        underTest.setIndent(indent);
+        assertThrows(IllegalArgumentException.class, () -> underTest.printWrapped("abc"));
     }
 
     @Test
