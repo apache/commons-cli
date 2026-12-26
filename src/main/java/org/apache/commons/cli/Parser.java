@@ -170,10 +170,9 @@ public abstract class Parser implements CommandLineParser {
                     eatTheRest = true;
                 } else if (OptionFormatter.DEFAULT_OPT_PREFIX.equals(token)) {
                     // the value is a single dash
+                    cmd.addArg(token);
                     if (stopAtNonOption) {
                         eatTheRest = true;
-                    } else {
-                        cmd.addArg(token);
                     }
                 } else if (token.startsWith(OptionFormatter.DEFAULT_OPT_PREFIX)) {
                     // the value is an option
