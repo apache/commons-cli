@@ -263,10 +263,10 @@ public abstract class Parser implements CommandLineParser {
     }
 
     /**
-     * Sets the values of Options using the values in {@code properties}.
+     * Adds default options from the supplied properties to the current command line.
      *
-     * @param properties The value properties to be processed.
-     * @throws ParseException if there are any problems encountered while processing the properties.
+     * @param properties The properties to process, or {@code null}.
+     * @throws ParseException if there are any problems processing the properties.
      */
     protected void processProperties(final Properties properties) throws ParseException {
         if (properties == null) {
@@ -284,10 +284,12 @@ public abstract class Parser implements CommandLineParser {
             if (!cmd.hasOption(option) && !selected) {
                 // get the value from the properties instance
                 final String value = properties.getProperty(option);
-                if (opt.hasArg()) {
-                    if (opt.isValuesEmpty()) {
+                // Clone the option as in processOption() so later parses cannot change previously parsed values.
+                final Option copy = (Option) opt.clone();
+                if (copy.hasArg()) {
+                    if (copy.isValuesEmpty()) {
                         try {
-                            opt.processValue(value);
+                            copy.processValue(value);
                         } catch (final RuntimeException exp) { // NOPMD
                             // if we cannot add the value don't worry about it
                         }
@@ -297,8 +299,8 @@ public abstract class Parser implements CommandLineParser {
                     // option to the CommandLine
                     continue;
                 }
-                cmd.addOption(opt);
-                updateRequiredOptions(opt);
+                cmd.addOption(copy);
+                updateRequiredOptions(copy);
             }
         }
     }
