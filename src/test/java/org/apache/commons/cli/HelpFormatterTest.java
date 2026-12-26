@@ -27,7 +27,6 @@ import static org.mockito.Mockito.when;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.io.UncheckedIOException;
@@ -84,6 +83,28 @@ class HelpFormatterTest {
         lst.add(Arguments.of(hf, option, "[Deprecated for removal since now: Why why why]"));
 
         return lst.stream();
+    }
+
+    private static Stream<Arguments> printHelpWithSinceParameters() {
+        final Options shortOptions = new Options()
+                .addOption(Option.builder("W").since("1.19.0").desc("Description for W").get())
+                .addOption("n", "Description for n");
+        final Options longOptions = new Options()
+                .addOption(Option.builder("W").longOpt("with-since").since("1.19.0").desc("Description for W").get())
+                .addOption("n", "no-since", false, "Description for n");
+        final String header = "Options Since Description";
+        return Stream.of(
+                Arguments.of(true, 1, 3, new Options().addOption("h", "Help").addOption("v", "Version"),
+                        String.join(EOL, header, " -h     -       Help", " -v     -       Version")),
+                Arguments.of(true, 2, 5, shortOptions,
+                        String.join(EOL, "Options  Since   Description", "  -n     -          Description for n", "  -W     1.19.0     Description for W")),
+                Arguments.of(true, 0, 3, new Options().addOption("h", "Help"), "OptionsSinceDescription" + EOL + "-h     -       Help"),
+                Arguments.of(true, 1, 3, new Options(), header + EOL),
+                Arguments.of(true, 1, 3, new Options().addOption("help", "Help"), header + EOL + " -help  -       Help"),
+                Arguments.of(true, 1, 3, new Options().addOption("quiet", "Quiet"), header + EOL + " -quiet -       Quiet"),
+                Arguments.of(true, 2, 5, longOptions, String.join(EOL, "Options            Since   Description",
+                        "  -n,--no-since    -          Description for n", "  -W,--with-since  1.19.0     Description for W")),
+                Arguments.of(false, 1, 3, shortOptions, " -n   Description for n" + EOL + " -W   Description for W"));
     }
 
     @Test
@@ -510,20 +531,15 @@ class HelpFormatterTest {
         assertThrows(IllegalArgumentException.class, () -> formatter.printHelp("", new Options(), false), "null command line syntax should be rejected");
     }
 
-    @Test
-    void testPrintHelpWithSince() {
-        final String [] expected = {"usage: Command syntax", "Header", "Options            Since   Description",
-                "  -n,--no-since    -          Description for n", "  -W,--with-since  1.19.0     Descripton for W", "footer"};
-        final Options options = new Options()
-                .addOption(Option.builder("W").longOpt("with-since").since("1.19.0").desc("Descripton for W").get())
-                .addOption(Option.builder("n").longOpt("no-since").desc("Description for n").get());
-
-        final HelpFormatter formatter = HelpFormatter.builder().setShowSince(true).get();
-        final ByteArrayOutputStream baos = new ByteArrayOutputStream();
-        try (PrintWriter pw = new PrintWriter(new OutputStreamWriter(baos))) {
-            formatter.printHelp(pw, 80, "Command syntax", "Header", options, 2, 5, "footer", false);
+    @ParameterizedTest
+    @MethodSource("printHelpWithSinceParameters")
+    void testPrintHelpWithSince(final boolean showSince, final int leftPad, final int descPad, final Options options, final String expectedOptions) {
+        final HelpFormatter formatter = HelpFormatter.builder().setShowSince(showSince).get();
+        final StringWriter out = new StringWriter();
+        try (PrintWriter pw = new PrintWriter(out)) {
+            formatter.printHelp(pw, 80, "Command syntax", "Header", options, leftPad, descPad, "footer", false);
         }
-        assertArrayEquals(expected, baos.toString().split(System.lineSeparator()));
+        assertEquals(String.join(EOL, "usage: Command syntax", "Header", expectedOptions, "footer", ""), out.toString());
     }
 
     @Test
@@ -677,9 +693,9 @@ class HelpFormatterTest {
     @Test
     void testRenderSince() throws IOException {
         final String[] expected = {"Options            Since   Description", "  -n,--no-since    -          Description for n",
-            "  -W,--with-since  1.19.0     Descripton for W"};
+            "  -W,--with-since  1.19.0     Description for W"};
         final Options options = new Options()
-                .addOption(Option.builder("W").longOpt("with-since").since("1.19.0").desc("Descripton for W").get())
+                .addOption(Option.builder("W").longOpt("with-since").since("1.19.0").desc("Description for W").get())
                 .addOption(Option.builder("n").longOpt("no-since").desc("Description for n").get());
         final HelpFormatter formatter = HelpFormatter.builder().setShowSince(true).get();
 

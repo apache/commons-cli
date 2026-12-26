@@ -97,7 +97,9 @@ public class HelpFormatter {
          */
         private PrintWriter printStream = createDefaultPrintWriter();
 
-        /** The flag to determine if the since values should be dispalyed */
+        /**
+         * Whether to display the {@code Since} column.
+         */
         private boolean showSince;
 
         /**
@@ -146,10 +148,15 @@ public class HelpFormatter {
         }
 
         /**
-         * Sets whether to show the date the option was first added.
+         * Sets whether to display the version in which each option was added.
          *
-         * @param showSince if @{code true} the date the options was first added will be shown.
-         * @return this builder.
+         * <p>
+         * When enabled, the option list includes a header row with the columns {@code Options}, {@code Since}, and {@code Description}.
+         * The {@code Since} column shows the value of {@link Option#getSince()} or {@code -} if the value is {@code null}.
+         * </p>
+         *
+         * @param showSince Whether to display the {@code Since} column. Defaults to {@code false}.
+         * @return {@code this} instance.
          * @since 1.9.0
          */
         public Builder setShowSince(final boolean showSince) {
@@ -187,7 +194,7 @@ public class HelpFormatter {
     /** "Since" text for options header */
     private static final String HEADER_SINCE = "Since";
 
-    /** "Description" test for options header */
+    /** "Description" text for options header. */
     private static final String HEADER_DESCRIPTION = "Description";
 
     /** Default number of characters per line */
@@ -325,7 +332,9 @@ public class HelpFormatter {
      */
     private final PrintWriter printWriter;
 
-    /** Flag to determine if since field should be displayed */
+    /**
+     * Whether to display the {@code Since} column.
+     */
     private final boolean showSince;
 
     /**
@@ -410,25 +419,28 @@ public class HelpFormatter {
     }
 
     /**
-     * Renders the specified Options and return the rendered Options in a StringBuffer.
+     * Appends the formatted option list to the given {@link Appendable}.
      *
-     * @param sb The StringBuffer to place the rendered Options into.
-     * @param width The number of characters to display per line
-     * @param options The command line Options
-     * @param leftPad The number of characters of padding to be prefixed to each line
-     * @param descPad The number of characters of padding to be prefixed to each description line
-     * @return The StringBuffer with the rendered Options contents.
+     * <p>
+     * When the {@link Builder#setShowSince(boolean) Since column} is enabled, the first two columns are at least as wide as their headings,
+     * even if the option list is empty.
+     * </p>
+     *
+     * @param <A> The type of the appendable.
+     * @param sb The destination for the formatted options.
+     * @param width The number of characters to display per line.
+     * @param options The command-line options to format.
+     * @param leftPad The number of spaces before each option and its optional {@code Since} value.
+     * @param descPad The number of spaces before each description.
+     * @return The supplied {@code sb}.
      * @throws IOException Thrown if an I/O error occurs.
      */
     <A extends Appendable> A appendOptions(final A sb, final int width, final Options options, final int leftPad, final int descPad) throws IOException {
         final String lpad = createPadding(leftPad);
         final String dpad = createPadding(descPad);
-        // first create list containing only <lpad>-a,--aaa where
-        // -a is opt and --aaa is long opt; in parallel look for
-        // the longest opt string this list will be then used to
-        // sort options ascending
-        int max = 0;
         final int maxSince = showSince ? determineMaxSinceLength(options) + leftPad : 0;
+        // Reserve space for the Options heading, as determineMaxSinceLength() does for Since.
+        int max = showSince ? HEADER_OPTIONS.length() + maxSince : 0;
         final List<StringBuilder> prefixList = new ArrayList<>();
         final List<Option> optList = options.helpOptions();
         if (getOptionComparator() != null) {
