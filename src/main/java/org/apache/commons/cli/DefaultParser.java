@@ -167,6 +167,11 @@ public class DefaultParser implements CommandLineParser {
      * and stops processing options. Once option processing stops, the parser adds all subsequent tokens, including {@code --}, to the argument list.
      * </p>
      *
+     * <p>
+     * While option processing is active, the parser tries to match a standalone negative number as an option.
+     * For example, with no options defined, {@code -1} is an unrecognized option. Use {@code -- -1} to pass it as a positional argument.
+     * </p>
+     *
      * @since 1.10.0
      */
     public enum NonOptionAction {
@@ -658,9 +663,10 @@ public class DefaultParser implements CommandLineParser {
     }
 
     /**
-     * Tests if the token is a valid argument.
+     * Tests whether to treat the token as a value for an option that still accepts arguments.
      *
      * @param token The command line token to test.
+     * @return {@code true} if the token does not look like an option or if {@link #isNegativeNumber(String)} recognizes it as a number.
      */
     private boolean isArgument(final String token) {
         return !isOption(token) || isNegativeNumber(token);
@@ -700,9 +706,10 @@ public class DefaultParser implements CommandLineParser {
     }
 
     /**
-     * Tests if the token is a negative number.
+     * Tests whether a token that looks like an option represents a number.
      *
      * @param token The command line token to test.
+     * @return {@code true} if {@link Double#parseDouble(String)} accepts the token.
      */
     private boolean isNegativeNumber(final String token) {
         try {
@@ -744,6 +751,12 @@ public class DefaultParser implements CommandLineParser {
 
     /**
      * Parses the arguments according to the specified options and properties.
+     *
+     * <p>
+     * If the current option still accepts a value, it consumes a negative number even if the number matches a registered option.
+     * For example, if {@code -n} takes a value and {@code -1} is a flag, {@code -n -1} assigns the value {@code -1} to {@code -n} and leaves the flag unset.
+     * </p>
+     *
      * <p>
      * A value from {@code properties} is only used for an option that is not on the command line and has no value yet. Property values are added to the
      * returned {@link CommandLine} without changing the values of the registered options.
@@ -751,7 +764,7 @@ public class DefaultParser implements CommandLineParser {
      *
      * @param options         The specified Options.
      * @param properties      command line option name-value pairs.
-     * @param nonOptionAction see {@link NonOptionAction}.
+     * @param nonOptionAction How to handle unrecognized options and ordinary arguments.
      * @param arguments       The command line arguments.
      * @return The list of atomic option and value tokens.
      * @throws ParseException if there are any problems encountered while parsing the command line tokens.
@@ -782,18 +795,32 @@ public class DefaultParser implements CommandLineParser {
         return cmd;
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * <p>
+     * This method uses {@link NonOptionAction#THROW}. To pass negative numbers as positional arguments, place them after the end-of-options marker {@code --}.
+     * In this example, {@code -n} takes the value {@code -2} and {@link CommandLine#getArgList()} returns a list containing {@code -1} and {@code -1.5}.
+     * </p>
+     * <pre>{@code
+     * final Options options = new Options().addOption("n", true, "Number");
+     * final String[] arguments = { "-n", "-2", "--", "-1", "-1.5" };
+     * final CommandLine cmd = new DefaultParser().parse(options, arguments);
+     * }</pre>
+     *
+     * @see #parse(Options, Properties, NonOptionAction, String[])
+     */
     @Override
     public CommandLine parse(final Options options, final String[] arguments) throws ParseException {
         return parse(options, arguments, null);
     }
 
     /**
-     * Parses the arguments according to the specified options and properties.
+     * Parses the arguments according to the specified options.
      *
      * @param options         The specified Options.
      * @param arguments       The command line arguments.
-     * @param stopAtNonOption if {@code true} an unrecognized argument stops the parsing and the remaining arguments are added to the {@link CommandLine}s args
-     *                        list. If {@code false} an unrecognized argument triggers a ParseException.
+     * @param stopAtNonOption {@code true} to use {@link NonOptionAction#STOP}, {@code false} to use {@link NonOptionAction#THROW}.
      * @return The list of atomic option and value tokens.
      * @throws ParseException if there are any problems encountered while parsing the command line tokens.
      * @see #parse(Options, Properties, NonOptionAction, String[])
@@ -823,8 +850,7 @@ public class DefaultParser implements CommandLineParser {
      * @param options         The specified Options.
      * @param arguments       The command line arguments.
      * @param properties      command line option name-value pairs.
-     * @param stopAtNonOption if {@code true} an unrecognized argument stops the parsing and the remaining arguments are added to the {@link CommandLine}s args
-     *                        list. If {@code false} an unrecognized argument triggers a ParseException.
+     * @param stopAtNonOption {@code true} to use {@link NonOptionAction#STOP}, {@code false} to use {@link NonOptionAction#THROW}.
      * @return The list of atomic option and value tokens.
      * @throws ParseException if there are any problems encountered while parsing the command line tokens.
      * @see #parse(Options, Properties, NonOptionAction, String[])
