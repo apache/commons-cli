@@ -29,13 +29,13 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * TypeHandler will handle the pluggable conversion and verification of Option types. It handles the mapping of classes to bot converters and verifiers. It
- * provides the default conversion and verification methods when converters and verifiers are not explicitly set.
+ * Maps option argument types to converters.
+ *
  * <p>
- * If Options are serialized and deserialized their converters and verifiers will revert to the defaults defined in this class. To correctly de-serialize
- * Options with custom converters and/or verifiers, using the default serialization methods, this class should be properly configured with the custom converters
- * and verifiers for the specific class.
+ * An {@link Option} retains its type during serialization, but its explicit converter is transient. After deserialization, {@link Option#getConverter()}
+ * uses the default type handler. To restore a custom converter, call {@link Option#setConverter(Converter)} before converting argument values.
  * </p>
+ *
  * <p>
  * The default converter for {@link FileInputStream} opens the named file each time it converts a value, and the caller must close the returned stream. As
  * with {@link FileInputStream#FileInputStream(String)}, opening a special file such as a named pipe can block.

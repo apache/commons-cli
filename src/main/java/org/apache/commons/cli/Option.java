@@ -138,12 +138,13 @@ public class Option implements Cloneable, Serializable {
 
         /**
          * Sets the converter for the option.
+         *
          * <p>
-         * Note: See {@link TypeHandler} for serialization discussion.
+         * The built option does not serialize this converter. See {@link Option#getConverter()} for the behavior after deserialization.
          * </p>
          *
-         * @param converter The Converter to use.
-         * @return {@code this} instance..
+         * @param converter The converter to use, or {@code null} to use the default converter for the option's type.
+         * @return {@code this} instance.
          * @since 1.7.0
          */
         public Builder converter(final Converter<?, ?> converter) {
@@ -602,9 +603,14 @@ public class Option implements Cloneable, Serializable {
     }
 
     /**
-     * Gets the value to type converter.
+     * Gets the converter for this option's argument values.
      *
-     * @return The value to type converter.
+     * <p>
+     * An explicit converter is transient, even if it implements {@link Serializable}. After deserialization, this method returns the default converter
+     * for the option's type, or {@link Converter#DEFAULT} if the default {@link TypeHandler} has no mapping for that type.
+     * </p>
+     *
+     * @return The explicit converter, if set, or the default converter for the option's type.
      * @since 1.7.0
      */
     public Converter<?, ?> getConverter() {
@@ -901,9 +907,13 @@ public class Option implements Cloneable, Serializable {
     }
 
     /**
-     * Sets the value to type converter.
+     * Sets the converter for this option's argument values.
      *
-     * @param converter The converter to convert the string value to the type.
+     * <p>
+     * This option does not serialize the converter. To use a custom converter after deserialization, call this method again before converting values.
+     * </p>
+     *
+     * @param converter The converter to use, or {@code null} to use the default converter for the option's type.
      * @since 1.7.0
      */
     public void setConverter(final Converter<?, ?> converter) {
