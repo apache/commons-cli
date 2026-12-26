@@ -537,14 +537,14 @@ public class DefaultParser implements CommandLineParser {
         final int pos = indexOfEqual(token);
         if (token.length() == 1) {
             // -S
-            if (options.hasShortOption(token)) {
+            if (options.hasOptionKey(token)) {
                 handleOption(options.getOption(token));
             } else {
                 handleUnknownToken(hyphenToken);
             }
         } else if (pos == -1) {
             // no equal sign found (-xxx)
-            if (options.hasShortOption(token)) {
+            if (options.hasOptionKey(token)) {
                 handleOption(options.getOption(token));
             } else if (!getMatchingLongOptions(token).isEmpty()) {
                 // -L or -l
@@ -720,11 +720,11 @@ public class DefaultParser implements CommandLineParser {
         // remove leading "-" and "=value"
         final int pos = indexOfEqual(token);
         final String optName = pos == -1 ? token.substring(1) : token.substring(1, pos);
-        if (options.hasShortOption(optName)) {
+        if (options.hasOptionKey(optName)) {
             return true;
         }
         // check for several concatenated short options
-        return !optName.isEmpty() && options.hasShortOption(String.valueOf(optName.charAt(0)));
+        return !optName.isEmpty() && options.hasOptionKey(String.valueOf(optName.charAt(0)));
     }
 
     /**
