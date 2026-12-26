@@ -464,4 +464,13 @@ class DefaultParserTest extends AbstractParserTestCase {
     @Disabled("Test case handled in the parameterized tests as \"DEFAULT behavior\"")
     void testShortOptionConcatenatedQuoteHandling() throws Exception {
     }
+
+    @Test
+    void testOptionalArgWithoutArgCountWithEquals() throws ParseException {
+        final Option option = new Option("o", "opt", false, "optional");
+        option.setOptionalArg(true);
+        final Options options = new Options().addOption(option);
+        final CommandLine commandLine = new DefaultParser().parse(options, new String[] { "-o=x" });
+        assertEquals("x", commandLine.getOptionValue("o"));
+    }
 }
