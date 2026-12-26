@@ -35,12 +35,17 @@ import org.apache.commons.cli.help.OptionFormatter;
 public class DefaultParser implements CommandLineParser {
 
     /**
-     * A nested builder class to create {@code DefaultParser} instances using descriptive methods. Example usage:
+     * Builds a {@link DefaultParser}.
      *
-     * <pre>
-     *
-     * DefaultParser parser = Option.builder().setAllowPartialMatching(false).setStripLeadingAndTrailingQuotes(false).build();
-     * </pre>
+     * <p>
+     * The following example disables partial matching and preserves double quotes in option arguments.
+     * </p>
+     * <pre>{@code
+     * DefaultParser parser = DefaultParser.builder()
+     *     .setAllowPartialMatching(false)
+     *     .setStripLeadingAndTrailingQuotes(false)
+     *     .get();
+     * }</pre>
      *
      * @since 1.5.0
      */
@@ -61,16 +66,13 @@ public class DefaultParser implements CommandLineParser {
         private Boolean stripLeadingAndTrailingQuotes;
 
         /**
-         * Constructs a new {@code Builder} for a {@code DefaultParser} instance.
-         * <p>
-         * Both allowPartialMatching and stripLeadingAndTrailingQuotes are true by default, mimicking the argument-less constructor.
-         * </p>
+         * Constructs a builder with partial matching enabled and the historical quote-handling policy.
          */
         private Builder() {
         }
 
         /**
-         * Builds an DefaultParser with the values declared by this {@link Builder}.
+         * Builds a {@link DefaultParser} with this builder's settings.
          *
          * @return The new {@link DefaultParser}.
          * @since 1.5.0
@@ -82,7 +84,7 @@ public class DefaultParser implements CommandLineParser {
         }
 
         /**
-         * Builds an DefaultParser with the values declared by this {@link Builder}.
+         * Builds a {@link DefaultParser} with this builder's settings.
          *
          * @return The new {@link DefaultParser}.
          * @since 1.10.0
@@ -131,17 +133,23 @@ public class DefaultParser implements CommandLineParser {
         }
 
         /**
-         * Sets if balanced leading and trailing double quotes should be stripped from option arguments.
+         * Sets whether to strip surrounding double quotes from option arguments.
+         *
          * <p>
-         * If "stripping of balanced leading and trailing double quotes from option arguments" is true, the outermost balanced double quotes of option arguments
-         * values will be removed. For example, {@code -o '"x"'} getValue() will return {@code x}, instead of {@code "x"}
+         * The parser strips quotes only when the value starts and ends with a double quote and contains no other double quotes.
          * </p>
+         * <ul>
+         * <li>{@code null} (default) strips quotes from values passed as separate arguments and preserves them in attached values.</li>
+         * <li>{@code true} also strips quotes from attached values such as {@code -o"x"} and {@code --output="x"}, and from property defaults.</li>
+         * <li>{@code false} preserves quotes.</li>
+         * </ul>
+         *
          * <p>
-         * If "stripping of balanced leading and trailing double quotes from option arguments" is null, then quotes will be stripped from option values
-         * separated by space from the option, but kept in other cases, which is the historic behavior.
+         * The parser always preserves quotes in values supplied with an equals sign for single-character short options such as {@code -o="x"} and
+         * Java-style properties such as {@code -Dkey="x"}. These examples assume the quote characters are present in the strings passed to the parser.
          * </p>
          *
-         * @param stripLeadingAndTrailingQuotes whether balanced leading and trailing double quotes should be stripped from option arguments.
+         * @param stripLeadingAndTrailingQuotes The quote-handling policy, or {@code null} for the historical behavior.
          * @return {@code this} instance.
          * @since 1.5.0
          */
@@ -177,9 +185,9 @@ public class DefaultParser implements CommandLineParser {
     }
 
     /**
-     * Creates a new {@link Builder} to create an {@link DefaultParser} using descriptive methods.
+     * Creates a builder with partial matching enabled and the historical {@linkplain Builder#setStripLeadingAndTrailingQuotes(Boolean) quote-handling policy}.
      *
-     * @return A new {@link Builder} instance
+     * @return A new {@link Builder} instance.
      * @since 1.5.0
      */
     public static Builder builder() {
@@ -230,7 +238,7 @@ public class DefaultParser implements CommandLineParser {
     private final boolean allowPartialMatching;
 
     /**
-     * Flag indicating if balanced leading and trailing double quotes should be stripped from option arguments. null represents the historic arbitrary behavior
+     * The quote-handling policy, or {@code null} for the historical behavior.
      */
     private final Boolean stripLeadingAndTrailingQuotes;
 
@@ -295,7 +303,8 @@ public class DefaultParser implements CommandLineParser {
      * Creates a new DefaultParser instance with the specified partial matching and quote stripping policy.
      *
      * @param allowPartialMatching          if partial matching of long options shall be enabled.
-     * @param stripLeadingAndTrailingQuotes if balanced outer double quoutes should be stripped.
+     * @param stripLeadingAndTrailingQuotes The quote-handling policy, or {@code null} for the historical behavior.
+     * @param deprecatedHandler             The handler for deprecated options.
      */
     private DefaultParser(final boolean allowPartialMatching, final Boolean stripLeadingAndTrailingQuotes, final Consumer<Option> deprecatedHandler) {
         this.allowPartialMatching = allowPartialMatching;
@@ -820,10 +829,10 @@ public class DefaultParser implements CommandLineParser {
     }
 
     /**
-     * Strips balanced leading and trailing quotes if the stripLeadingAndTrailingQuotes is set If stripLeadingAndTrailingQuotes is null, then do not strip
+     * Strips balanced surrounding double quotes only when quote stripping is explicitly enabled.
      *
-     * @param token A string.
-     * @return token with the quotes stripped (if set).
+     * @param token The token to process.
+     * @return The processed token.
      */
     private String stripLeadingAndTrailingQuotesDefaultOff(final String token) {
         if (stripLeadingAndTrailingQuotes != null && stripLeadingAndTrailingQuotes) {
@@ -833,10 +842,10 @@ public class DefaultParser implements CommandLineParser {
     }
 
     /**
-     * Strips balanced leading and trailing quotes if the stripLeadingAndTrailingQuotes is set If stripLeadingAndTrailingQuotes is null, then do not strip
+     * Strips balanced surrounding double quotes unless quote stripping is explicitly disabled.
      *
-     * @param token A string.
-     * @return token with the quotes stripped (if set).
+     * @param token The token to process.
+     * @return The processed token.
      */
     private String stripLeadingAndTrailingQuotesDefaultOn(final String token) {
         if (stripLeadingAndTrailingQuotes == null || stripLeadingAndTrailingQuotes) {
