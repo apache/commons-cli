@@ -238,6 +238,28 @@ if (countryCode == null) {
     // print date for country specified by countryCode
 }</code></pre>
       </section>
+      <section>
+        <h2>Reading a comma-separated list from one argument</h2>
+        <p>
+          Suppose <code>--colors red,blue,yellow image.png</code> specifies three colors followed by a file name.
+          Use <code>hasArg()</code> to consume one argument for <code>--colors</code>, then split that argument in your application.
+        </p>
+        <pre><code>final Option colors = Option.builder("c").longOpt("colors").hasArg().get();
+final Options options = new Options().addOption(colors);
+final String[] args = { "--colors", "red,blue,yellow", "image.png" };
+final CommandLine line = new DefaultParser().parse(options, args);
+final String value = line.getOptionValue(colors);
+final String[] names = value == null ? new String[0] : value.split(",", -1);
+final String[] files = line.getArgs();</code></pre>
+        <p>
+          Here <code>names</code> contains <code>red</code>, <code>blue</code>, and <code>yellow</code>, and <code>files</code> contains only
+          <code>image.png</code>. If the option is absent, <code>names</code> is empty. The <code>-1</code> limit preserves trailing empty elements.
+        </p>
+        <p>
+          Using <code>hasArgs().valueSeparator(',')</code> would also consume <code>image.png</code> as a color.
+          The separator splits values within an argument, while <code>hasArgs()</code> allows the option to consume additional arguments.
+        </p>
+      </section>
     </section>
 
     <section>

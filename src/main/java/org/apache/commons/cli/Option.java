@@ -208,19 +208,25 @@ public class Option implements Cloneable, Serializable {
         }
 
         /**
-         * Tests whether the Option will require an argument.
+         * Configures this option to take one argument.
          *
-         * @return {@code this} instance..
+         * <p>
+         * For a list supplied as a single argument, retrieve the value with {@link CommandLine#getOptionValue(Option)} and split it in the application.
+         * For example, use {@code value.split(",", -1)} for a comma-separated list, after checking that the value is not {@code null}.
+         * </p>
+         *
+         * @return This builder.
+         * @see #hasArgs()
          */
         public Builder hasArg() {
             return hasArg(true);
         }
 
         /**
-         * Tests whether the Option has an argument or not.
+         * Sets whether this option takes one argument.
          *
-         * @param hasArg specifies whether the Option takes an argument or not.
-         * @return {@code this} instance..
+         * @param hasArg Whether this option takes an argument.
+         * @return This builder.
          */
         public Builder hasArg(final boolean hasArg) {
             // set to UNINITIALIZED when no arg is specified to be compatible with OptionBuilder
@@ -229,9 +235,14 @@ public class Option implements Cloneable, Serializable {
         }
 
         /**
-         * Tests whether the Option can have unlimited argument values.
+         * Configures this option to accept an unlimited number of argument values.
          *
-         * @return this builder.
+         * <p>
+         * With {@link DefaultParser}, the option can consume consecutive arguments even when a {@link #valueSeparator(char) value separator} is set.
+         * To keep a following positional argument separate from a list supplied in one argument, use {@link #hasArg()} and split the value in the application.
+         * </p>
+         *
+         * @return This builder.
          */
         public Builder hasArgs() {
             argCount = UNLIMITED_VALUES;
@@ -337,33 +348,35 @@ public class Option implements Cloneable, Serializable {
         }
 
         /**
-         * The Option will use '=' as a means to separate argument value.
+         * Sets the value separator to {@code '='}.
          *
-         * @return this builder.
+         * @return This builder.
+         * @see #valueSeparator(char)
          */
         public Builder valueSeparator() {
             return valueSeparator(Char.EQUAL);
         }
 
         /**
-         * The Option will use {@code sep} as a means to separate argument values.
+         * Sets the character used to split an argument into values.
+         *
          * <p>
-         * <strong>Example:</strong>
+         * Each resulting value counts toward the limit set by {@link #numberOfArgs(int)}. With {@link #hasArgs()}, the parser can continue
+         * reading values from subsequent arguments. For example, the following option accepts multiple Java properties.
          * </p>
          *
          * <pre>
-         * Option opt = Option.builder("D").hasArgs().valueSeparator('=').build();
-         * Options options = new Options();
-         * options.addOption(opt);
-         * String[] args = { "-Dkey=value" };
-         * CommandLineParser parser = new DefaultParser();
-         * CommandLine line = parser.parse(options, args);
-         * String propertyName = line.getOptionValues("D")[0]; // will be "key"
-         * String propertyValue = line.getOptionValues("D")[1]; // will be "value"
+         * final Option opt = Option.builder("D").hasArgs().valueSeparator('=').get();
+         * final Options options = new Options().addOption(opt);
+         * final String[] args = { "-D", "color=blue", "size=large" };
+         * final CommandLine line = new DefaultParser().parse(options, args);
+         * final String color = line.getOptionProperties(opt).getProperty("color"); // "blue"
+         * final String size = line.getOptionProperties(opt).getProperty("size"); // "large"
          * </pre>
          *
          * @param valueSeparator The value separator.
-         * @return this builder.
+         * @return This builder.
+         * @see #hasArg()
          */
         public Builder valueSeparator(final char valueSeparator) {
             this.valueSeparator = valueSeparator;
