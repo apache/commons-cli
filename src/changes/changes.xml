@@ -40,6 +40,7 @@
       <action type="fix" dev="ggregory" due-to="Gary Gregory, farkhalit rida">Load classes without initializing them in Converter.CLASS (#432).</action>
       <action type="fix" dev="ggregory" due-to="Andrea Cosentino, Gary Gregory">Javadoc improvements (#446, #447, #448, #449).</action>
       <action type="fix" dev="ggregory" due-to="Faris Basha TM, Gary Gregory">Javadoc: Fix the dead Builder pattern wiki link (#453).</action>
+      <action type="fix" dev="ggregory" due-to="Gary Gregory">Prevent legacy parsers from changing property values in earlier CommandLine results when reusing the same Options (f007).</action>
       <!-- ADD -->
       <action type="fix" dev="ggregory" due-to="Elric, Gary Gregory">Add AbstractHelpFormatter.printHelp(String, Options).</action>
       <!-- UPDATE -->

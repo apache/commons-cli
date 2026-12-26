@@ -21,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -602,6 +603,21 @@ public abstract class AbstractParserTestCase {
         assertTrue(cmd.hasOption("k"));
         final String[] values = { "one", "two" };
         assertArrayEquals(values, cmd.getOptionValues('k'));
+    }
+
+    @Test
+    void testPropertyOptionParseIsolation() throws ParseException {
+        final Properties properties = new Properties();
+        properties.setProperty("b", "firstValue");
+        final CommandLine first = parse(parser, options, null, properties);
+        assertEquals("firstValue", first.getOptionValue("b"));
+        assertNotSame(options.getOption("b"), first.getOptions()[0]);
+        assertNull(options.getOption("b").getValue());
+
+        properties.setProperty("b", "secondValue");
+        final CommandLine second = parse(parser, options, null, properties);
+        assertEquals("secondValue", second.getOptionValue("b"));
+        assertEquals("firstValue", first.getOptionValue("b"));
     }
 
     @Test
