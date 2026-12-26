@@ -64,7 +64,17 @@ public interface Converter<T, E extends Exception> {
     Converter<Path, InvalidPathException> PATH = Paths::get;
 
     /**
-     * Converts a String to a {@link Number}. Converts to a Double if a decimal point ('.') is in the string or a Long otherwise.
+     * Converts a string to a {@link Number}.
+     *
+     * <p>
+     * If the string contains a decimal point ({@code '.'}), this converter calls {@link Double#valueOf(String)}.
+     * Otherwise, it calls {@link Long#valueOf(String)}. The selected method determines which input formats are accepted.
+     * </p>
+     *
+     * <p>
+     * For example, {@code "1.2e3"} yields a {@link Double} with the value {@code 1200.0}, while {@code "1e3"} has no decimal point,
+     * so {@code Long.valueOf("1e3")} throws a {@link NumberFormatException}.
+     * </p>
      */
     Converter<Number, NumberFormatException> NUMBER = s -> s.indexOf('.') != -1 ? (Number) Double.valueOf(s) : (Number) Long.valueOf(s);
 

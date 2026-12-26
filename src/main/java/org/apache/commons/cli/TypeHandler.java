@@ -32,6 +32,11 @@ import java.util.Objects;
  * Maps option argument types to converters.
  *
  * <p>
+ * The default converter for {@link Number} is {@link Converter#NUMBER}. It selects {@link Double} if the value contains a decimal point and {@link Long}
+ * otherwise. To parse scientific notation with or without a decimal point, use {@code Double.class}. For decimal arithmetic, use {@code BigDecimal.class}.
+ * </p>
+ *
+ * <p>
  * An {@link Option} retains its type during serialization, but its explicit converter is transient. After deserialization, {@link Option#getConverter()}
  * uses the default type handler. To restore a custom converter, call {@link Option#setConverter(Converter)} before converting argument values.
  * </p>
@@ -116,11 +121,12 @@ public class TypeHandler {
     }
 
     /**
-     * Creates a number from a String. If a '.' is present, it creates a Double, otherwise a Long.
+     * Converts a string to a number using {@link Converter#NUMBER}.
      *
-     * @param string The value.
-     * @return The number represented by {@code string}.
-     * @throws ParseException if {@code string} is not a number.
+     * @param string The string to convert.
+     * @return A {@link Double} if the string contains {@code '.'}, otherwise a {@link Long}.
+     * @throws ParseException if the selected conversion fails.
+     * @deprecated Since 1.7.0, use {@link #createValue(String, Class) createValue(string, Number.class)}.
      */
     @Deprecated // since 1.7.0
     public static Number createNumber(final String string) throws ParseException {

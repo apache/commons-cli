@@ -52,7 +52,7 @@ import java.util.Map;
  * </tr>
  * <tr>
  * <td>e%</td>
- * <td>-e [number] (creates a Double or Long instance depending on whether the value contains a '.')</td>
+ * <td>-e [number] (uses {@link Converter#NUMBER} to produce a {@link Double} if the value contains {@code '.'}, otherwise a {@link Long})</td>
  * </tr>
  * <tr>
  * <td>f/</td>
@@ -103,7 +103,9 @@ public class PatternOptionBuilder {
     public static final Class<Object> OBJECT_VALUE = Object.class;
 
     /**
-     * Number class.
+     * The {@link Number} type used by the {@code %} pattern.
+     *
+     * @see Converter#NUMBER
      */
     public static final Class<Number> NUMBER_VALUE = Number.class;
 
