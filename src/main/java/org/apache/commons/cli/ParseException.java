@@ -18,7 +18,12 @@
 package org.apache.commons.cli;
 
 /**
- * Base for Exceptions thrown during parsing of a command-line.
+ * Signals an error while parsing command-line arguments.
+ *
+ * <p>
+ * Exception messages may include text from command-line arguments. Applications should format these messages appropriately for the intended output
+ * destination, such as a terminal or a log file.
+ * </p>
  */
 public class ParseException extends Exception {
 

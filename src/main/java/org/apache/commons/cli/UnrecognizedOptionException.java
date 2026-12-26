@@ -18,7 +18,7 @@
 package org.apache.commons.cli;
 
 /**
- * Thrown during parsing signaling an unrecognized option.
+ * Signals that the parser could not identify a command-line option.
  */
 public class UnrecognizedOptionException extends ParseException {
 
@@ -31,7 +31,7 @@ public class UnrecognizedOptionException extends ParseException {
     private final String option;
 
     /**
-     * Constructs a new {@code UnrecognizedArgumentException} with the specified detail message.
+     * Constructs a new {@code UnrecognizedOptionException} with the specified detail message.
      *
      * @param message The detail message.
      */
@@ -40,7 +40,7 @@ public class UnrecognizedOptionException extends ParseException {
     }
 
     /**
-     * Constructs a new {@code UnrecognizedArgumentException} with the specified option and detail message.
+     * Constructs a new {@code UnrecognizedOptionException} with the specified detail message and option.
      *
      * @param message The detail message.
      * @param option The unrecognized option.
@@ -54,7 +54,7 @@ public class UnrecognizedOptionException extends ParseException {
     /**
      * Gets the unrecognized option.
      *
-     * @return The related option.
+     * @return The unrecognized option, or {@code null} if no option was supplied to the constructor.
      * @since 1.2
      */
     public String getOption() {

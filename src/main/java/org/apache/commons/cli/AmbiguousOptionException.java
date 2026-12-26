@@ -21,7 +21,7 @@ import java.util.Collection;
 import java.util.Iterator;
 
 /**
- * Exception thrown when an option can't be identified from a partial name.
+ * Signals that a partial option name matches more than one option.
  *
  * @since 1.3
  */
@@ -33,11 +33,11 @@ public class AmbiguousOptionException extends UnrecognizedOptionException {
     private static final long serialVersionUID = 5829816121277947229L;
 
     /**
-     * Build the exception message from the specified list of options.
+     * Builds the detail message for an ambiguous option.
      *
-     * @param option
-     * @param matchingOptions
-     * @return
+     * @param option The partial option name.
+     * @param matchingOptions The option names matching the partial name.
+     * @return The detail message listing the matching option names.
      */
     private static String createMessage(final String option, final Collection<String> matchingOptions) {
         final StringBuilder buf = new StringBuilder("Ambiguous option: '");
@@ -56,14 +56,14 @@ public class AmbiguousOptionException extends UnrecognizedOptionException {
         return buf.toString();
     }
 
-    /** The list of options matching the partial name specified */
+    /** The option names matching the partial name. */
     private final Collection<String> matchingOptions;
 
     /**
-     * Constructs a new AmbiguousOptionException.
+     * Constructs a new {@code AmbiguousOptionException} with the partial name and the matching option names.
      *
      * @param option The partial option name.
-     * @param matchingOptions The options matching the name.
+     * @param matchingOptions The option names matching the partial name.
      */
     public AmbiguousOptionException(final String option, final Collection<String> matchingOptions) {
         super(createMessage(option, matchingOptions), option);
@@ -71,9 +71,9 @@ public class AmbiguousOptionException extends UnrecognizedOptionException {
     }
 
     /**
-     * Gets the options matching the partial name.
+     * Gets the option names matching the partial name.
      *
-     * @return A collection of options matching the name.
+     * @return The matching option names.
      */
     public Collection<String> getMatchingOptions() {
         return matchingOptions;

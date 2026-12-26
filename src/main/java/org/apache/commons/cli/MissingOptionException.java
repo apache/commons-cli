@@ -20,7 +20,7 @@ package org.apache.commons.cli;
 import java.util.List;
 
 /**
- * Thrown when a required option has not been provided.
+ * Signals that a required option is missing or that no option in a required group was selected.
  */
 public class MissingOptionException extends ParseException {
 
@@ -28,9 +28,10 @@ public class MissingOptionException extends ParseException {
     private static final long serialVersionUID = 8161889051578563249L;
 
     /**
-     * Build the exception message from the specified list of options.
+     * Builds the detail message for missing options and option groups.
      *
-     * @param missingOptions The list of missing options and groups
+     * @param missingOptions The missing options and option groups.
+     * @return The detail message.
      */
     private static String createMessage(final List<?> missingOptions) {
         final StringBuilder buf = new StringBuilder("Missing required option");
@@ -39,13 +40,13 @@ public class MissingOptionException extends ParseException {
         return buf.append(string.substring(1, string.length() - 1)).toString();
     }
 
-    /** The list of missing options and groups */
+    /** The list of missing options and groups. */
     private List missingOptions;
 
     /**
-     * Constructs a new {@code MissingSelectedException} with the specified list of missing options.
+     * Constructs a new {@code MissingOptionException} with the specified list of missing options and option groups.
      *
-     * @param missingOptions The list of missing options and groups
+     * @param missingOptions The missing options and option groups.
      * @since 1.2
      */
     public MissingOptionException(final List missingOptions) {
@@ -54,19 +55,19 @@ public class MissingOptionException extends ParseException {
     }
 
     /**
-     * Constructs a new {@code MissingSelectedException} with the specified detail message.
+     * Constructs a new {@code MissingOptionException} with the specified detail message.
      *
-     * @param message The detail message
+     * @param message The detail message.
      */
     public MissingOptionException(final String message) {
         super(message);
     }
 
     /**
-     * Gets the list of options or option groups missing in the command line parsed.
+     * Gets the missing options and option groups.
      *
-     * @return The missing options, consisting of String instances for simple options, and OptionGroup instances for
-     *         required option groups.
+     * @return A list of option names as {@link String} instances and required groups as {@link OptionGroup} instances, or {@code null} if the constructor
+     *         received only a detail message.
      * @since 1.2
      */
     public List getMissingOptions() {
