@@ -495,4 +495,10 @@ final class TextHelpAppendableTest {
         final List<String> actual = IOUtils.readLines(new StringReader(sb.toString()));
         assertEquals(expected, actual);
     }
+
+    @Test
+    void testAppendTableNull() throws IOException {
+        underTest.appendTable(null);
+        assertEquals(0, sb.length());
+    }
 }

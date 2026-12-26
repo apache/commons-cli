@@ -241,6 +241,9 @@ public class TextHelpAppendable extends FilterHelpAppendable {
 
     @Override
     public void appendTable(final TableDefinition rawTable) throws IOException {
+        if (rawTable == null) {
+            return;
+        }
         final TableDefinition table = adjustTableFormat(rawTable);
         // write the table
         appendParagraph(table.caption());
