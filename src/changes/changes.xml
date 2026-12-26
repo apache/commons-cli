@@ -38,7 +38,7 @@
       <action type="fix" dev="ggregory" due-to="dev_Hakaze, Gary Gregory" issue="CLI-354">Fix HelpFormatter wrapped description indent (#439).</action>
       <action type="fix" dev="acosentino" due-to="Andrea Cosentino">Fix DefaultParser keeping values from its Properties argument across parses that reuse the same Options (f005).</action>
       <action type="fix" dev="ggregory" due-to="Gary Gregory, farkhalit rida">Load classes without initializing them in Converter.CLASS (#432).</action>
-      <action type="fix" dev="ggregory" due-to="Andrea Cosentino, Gary Gregory">Javadoc improvements (#446, #447, #448, #449).</action>
+      <action type="fix" dev="ggregory" due-to="Andrea Cosentino, Gary Gregory">Javadoc improvements (#446, #447, #448, #449) (f001, f002, f003, f004).</action>
       <action type="fix" dev="ggregory" due-to="Faris Basha TM, Gary Gregory">Javadoc: Fix the dead Builder pattern wiki link (#453).</action>
       <action type="fix" dev="ggregory" due-to="Gary Gregory">Prevent legacy parsers from changing property values in earlier CommandLine results when reusing the same Options (f006).</action>
       <action type="fix" dev="ggregory" due-to="Gary Gregory">Reject ISO control characters and Unicode format characters in short and long option names (f014).</action>
