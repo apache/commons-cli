@@ -31,6 +31,17 @@ import java.util.function.Supplier;
  * <p>
  * An Option is not created independently, but is created through an instance of {@link Options}. An Option is required to have at least a short or a long-name.
  * </p>
+ *
+ * <p>
+ * Short and long names must not contain ISO control characters or {@linkplain Character#FORMAT format characters} as classified by the Java runtime.
+ * The Arabic letter mark (U+061C) and bidirectional isolates (U+2066 through U+2069) are also rejected on older runtimes that do not recognize them.
+ * </p>
+ *
+ * <p>
+ * Each character in a short name must otherwise be a {@linkplain Character#isJavaIdentifierPart(char) Java identifier part}. The first character may
+ * also be {@code ?} or {@code @}, and subsequent characters may also be hyphens.
+ * </p>
+ *
  * <p>
  * <strong>Note:</strong> once an {@link Option} has been added to an instance of {@link Options}, its required flag cannot be changed.
  * </p>
@@ -107,7 +118,7 @@ public class Option implements Cloneable, Serializable {
          * Constructs a new {@code Builder} with the minimum required parameters for an {@code Option} instance.
          *
          * @param option short representation of the option.
-         * @throws IllegalArgumentException if there are any non valid Option characters in {@code opt}.
+         * @throws IllegalArgumentException if the short name is empty or contains an invalid character.
          */
         private Builder(final String option) throws IllegalArgumentException {
             option(option);
@@ -230,11 +241,12 @@ public class Option implements Cloneable, Serializable {
         /**
          * Sets the long name of the Option.
          *
-         * @param longOption The long name of the Option
-         * @return this builder.
+         * @param longOption The long name of the option, or {@code null} for no long name.
+         * @return This builder.
+         * @throws IllegalArgumentException if the name contains an ISO control or Unicode format character.
          */
         public Builder longOpt(final String longOption) {
-            this.longOption = longOption;
+            this.longOption = OptionValidator.validateLongOption(longOption);
             return this;
         }
 
@@ -254,7 +266,7 @@ public class Option implements Cloneable, Serializable {
          *
          * @param option The name of the Option.
          * @return this builder.
-         * @throws IllegalArgumentException if there are any non valid Option characters in {@code opt}.
+         * @throws IllegalArgumentException if the short name is empty or contains an invalid character.
          * @since 1.5.0
          */
         public Builder option(final String option) throws IllegalArgumentException {
@@ -380,7 +392,7 @@ public class Option implements Cloneable, Serializable {
      *
      * @param option short representation of the option.
      * @return A new {@link Builder} instance.
-     * @throws IllegalArgumentException if there are any non valid Option characters in {@code opt}.
+     * @throws IllegalArgumentException if the short name is empty or contains an invalid character.
      * @since 1.3
      */
     public static Builder builder(final String option) {
@@ -461,7 +473,7 @@ public class Option implements Cloneable, Serializable {
      * @param option      short representation of the option.
      * @param hasArg      specifies whether the Option takes an argument or not.
      * @param description describes the function of the option.
-     * @throws IllegalArgumentException if there are any non valid Option characters in {@code opt}.
+     * @throws IllegalArgumentException if the short name is empty or contains an invalid character.
      */
     public Option(final String option, final boolean hasArg, final String description) throws IllegalArgumentException {
         this(option, null, hasArg, description);
@@ -472,7 +484,7 @@ public class Option implements Cloneable, Serializable {
      *
      * @param option      short representation of the option.
      * @param description describes the function of the option.
-     * @throws IllegalArgumentException if there are any non valid Option characters in {@code opt}.
+     * @throws IllegalArgumentException if the short name is empty or contains an invalid character.
      */
     public Option(final String option, final String description) throws IllegalArgumentException {
         this(option, null, false, description);
@@ -485,13 +497,13 @@ public class Option implements Cloneable, Serializable {
      * @param longOption  The long representation of the option.
      * @param hasArg      specifies whether the Option takes an argument or not.
      * @param description describes the function of the option.
-     * @throws IllegalArgumentException if there are any non valid Option characters in {@code opt}.
+     * @throws IllegalArgumentException if the short name is empty or either name contains an invalid character.
      */
     public Option(final String option, final String longOption, final boolean hasArg, final String description) throws IllegalArgumentException {
         // ensure that the option is valid
         this.deprecated = null;
         this.option = OptionValidator.validate(option);
-        this.longOption = longOption;
+        this.longOption = OptionValidator.validateLongOption(longOption);
         // if hasArg is set then the number of arguments is 1
         if (hasArg) {
             this.argCount = 1;
@@ -943,10 +955,11 @@ public class Option implements Cloneable, Serializable {
     /**
      * Sets the long name of this Option.
      *
-     * @param longOpt The long name of this Option.
+     * @param longOpt The long name of this option, or {@code null} for no long name.
+     * @throws IllegalArgumentException if the name contains an ISO control or Unicode format character.
      */
     public void setLongOpt(final String longOpt) {
-        this.longOption = longOpt;
+        this.longOption = OptionValidator.validateLongOption(longOpt);
     }
 
     /**

@@ -17,8 +17,10 @@
 
 package org.apache.commons.cli;
 
+import java.util.Locale;
+
 /**
- * Validates an Option string.
+ * Validates short and long option names.
  */
 final class OptionValidator {
 
@@ -27,59 +29,49 @@ final class OptionValidator {
      */
     static final char[] ADDITIONAL_OPTION_CHARS = { '?', '@' };
 
-    /** The array of additional characters allowed in the rest of the option but not in the first position Package private for tests. */
+    /** The array of additional characters allowed in the rest of the option but not in the first position. Package private for tests. */
     static final char[] ADDITIONAL_LONG_CHARS = { '-' };
 
+    /** Arabic letter mark, introduced in Unicode 6.3. */
+    private static final int ARABIC_LETTER_MARK = 0x061C;
+
+    /** First bidirectional isolate control, introduced in Unicode 6.3. */
+    private static final int LEFT_TO_RIGHT_ISOLATE = 0x2066;
+
+    /** Last bidirectional isolate control, introduced in Unicode 6.3. */
+    private static final int POP_DIRECTIONAL_ISOLATE = 0x2069;
+
     /**
-     * Returns whether the specified character is a valid character.
-     * A character is valid if any of the following conditions are true:
-     * <ul>
-     * <li>it is a letter</li>
-     * <li>it is a currency symbol (such as '$')</li>
-     * <li>it is a connecting punctuation character (such as '_')</li>
-     * <li>it is a digit</li>
-     * <li>it is a numeric letter (such as a Roman numeral character)</li>
-     * <li>it is a combining mark</li>
-     * <li>it is a non-spacing mark</li>
-     * <li>isIdentifierIgnorable returns true for the character</li>
-     * <li>it is a hyphen/dash ('-')</li>
-     * </ul>
+     * Creates a diagnostic without reproducing the invalid name.
      *
-     * @param c The character to validate
-     * @return true if {@code c} is a valid character letter.
+     * @param kind The kind of option name.
+     * @param name The option name.
+     * @param index The UTF-16 index of the invalid character.
+     * @return The exception describing the invalid character.
      */
-    private static boolean isValidChar(final char c) {
-        return Character.isJavaIdentifierPart(c) || search(ADDITIONAL_LONG_CHARS, c);
+    private static IllegalArgumentException invalidCharacter(final String kind, final String name, final int index) {
+        final String message = String.format(Locale.ROOT, "Invalid character U+%04X at index %d in %s option name.", name.codePointAt(index), index, kind);
+        return new IllegalArgumentException(message);
     }
 
     /**
-     * Returns whether the specified character is a valid Option.
-     * A character is valid if any of the following conditions are true:
-     * <ul>
-     * <li>it is a letter</li>
-     * <li>it is a currency symbol (such as '$')</li>
-     * <li>it is a connecting punctuation character (such as '_')</li>
-     * <li>it is a digit</li>
-     * <li>it is a numeric letter (such as a Roman numeral character)</li>
-     * <li>it is a combining mark</li>
-     * <li>it is a non-spacing mark</li>
-     * <li>isIdentifierIgnorable returns true for the character</li>
-     * <li>it is a question mark or 'at' sign ('?' or '@')</li>
-     * </ul>
+     * Tests whether a code point is an ISO control or Unicode format character.
      *
-     * @param c The option to validate
-     * @return true if {@code c} is a letter, '?' or '@', otherwise false.
+     * @param codePoint The code point to test.
+     * @return Whether the code point is prohibited in both short and long names.
      */
-    private static boolean isValidOpt(final char c) {
-        return Character.isJavaIdentifierPart(c) || search(ADDITIONAL_OPTION_CHARS, c);
+    private static boolean isControlOrFormat(final int codePoint) {
+        // Java 8 uses Unicode 6.2, which does not classify the Arabic letter mark or bidirectional isolates as format characters.
+        final boolean isolate = codePoint >= LEFT_TO_RIGHT_ISOLATE && codePoint <= POP_DIRECTIONAL_ISOLATE;
+        return Character.isISOControl(codePoint) || Character.getType(codePoint) == Character.FORMAT || codePoint == ARABIC_LETTER_MARK || isolate;
     }
 
     /**
-     * Checks the char array for a matching char.
+     * Tests whether the array contains the specified character.
      *
-     * @param chars The char array to search
+     * @param chars The character array to search.
      * @param c The char to look for.
-     * @return {@code true} if {@code c} was in {@code ary}, {@code false} otherwise.
+     * @return {@code true} if {@code c} was in {@code chars}, {@code false} otherwise.
      */
     private static boolean search(final char[] chars, final char c) {
         for (final char a : chars) {
@@ -91,56 +83,53 @@ final class OptionValidator {
     }
 
     /**
-     * Validates whether {@code opt} is a permissible Option shortOpt. The rules that specify if the {@code opt}
-     * is valid are:
+     * Validates a short option name.
      *
-     * <ul>
-     * <li>a single character {@code opt} that is either Chars.SP(special case), '?', '@' or a letter</li>
-     * <li>a multi character {@code opt} that only contains valid characters</li>
-     * </ul>
      * <p>
-     * A character is valid if any of the following conditions are true:
-     * </p>
-     * <ul>
-     * <li>it is a letter</li>
-     * <li>it is a currency symbol (such as '$')</li>
-     * <li>it is a connecting punctuation character (such as '_')</li>
-     * <li>it is a digit</li>
-     * <li>it is a numeric letter (such as a Roman numeral character)</li>
-     * <li>it is a combining mark</li>
-     * <li>it is a non-spacing mark</li>
-     * <li>isIdentifierIgnorable returns true for the character</li>
-     * <li>it is a hyphen/dash ('-')</li>
-     * </ul>
-     * <p>
-     * In case {@code opt} is {@code null} no further validation is performed.
+     * Each character must be a Java identifier part other than a control or format character. The first character may also be {@code ?} or {@code @}.
+     * Subsequent characters may also be hyphens.
      * </p>
      *
-     * @param option The option string to validate, may be null.
-     * @throws IllegalArgumentException if the Option is not valid.
+     * @param option The short option name, or {@code null}.
+     * @return The validated name, or {@code null}.
+     * @throws IllegalArgumentException if the name is empty or contains an invalid character.
+     * @see Character#isJavaIdentifierPart(char)
      */
     static String validate(final String option) throws IllegalArgumentException {
-        // if opt is null do not check further.
         if (option == null) {
             return null;
         }
         if (option.isEmpty()) {
             throw new IllegalArgumentException("Empty option name.");
         }
-        final char[] chars = option.toCharArray();
-        final char ch0 = chars[0];
-        if (!isValidOpt(ch0)) {
-            throw new IllegalArgumentException(String.format("Illegal option name '%s'.", ch0));
-        }
-        // handle the multi-character opt
-        if (option.length() > 1) {
-            for (int i = 1; i < chars.length; i++) {
-                final char ch = chars[i];
-                if (!isValidChar(ch)) {
-                    throw new IllegalArgumentException(String.format("The option '%s' contains an illegal character : '%s'.", option, ch));
-                }
+        for (int i = 0; i < option.length(); i++) {
+            final char ch = option.charAt(i);
+            final char[] extras = i == 0 ? ADDITIONAL_OPTION_CHARS : ADDITIONAL_LONG_CHARS;
+            final boolean allowed = Character.isJavaIdentifierPart(ch) || search(extras, ch);
+            if (!allowed || isControlOrFormat(ch)) {
+                throw invalidCharacter("short", option, i);
             }
         }
         return option;
+    }
+
+    /**
+     * Validates a long option name.
+     *
+     * @param longOption The long option name, or {@code null}.
+     * @return The validated name, or {@code null}.
+     * @throws IllegalArgumentException if the name contains an ISO control or Unicode format character.
+     */
+    static String validateLongOption(final String longOption) {
+        if (longOption != null) {
+            for (int i = 0; i < longOption.length();) {
+                final int codePoint = longOption.codePointAt(i);
+                if (isControlOrFormat(codePoint)) {
+                    throw invalidCharacter("long", longOption, i);
+                }
+                i += Character.charCount(codePoint);
+            }
+        }
+        return longOption;
     }
 }

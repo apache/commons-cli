@@ -98,6 +98,7 @@ public class Options implements Serializable {
      * @param hasArg flag signaling if an argument is required after this option.
      * @param description Self-documenting description.
      * @return The resulting Options instance.
+     * @throws IllegalArgumentException if the short name is empty or contains an invalid character.
      */
     public Options addOption(final String opt, final boolean hasArg, final String description) {
         addOption(opt, null, hasArg, description);
@@ -113,6 +114,7 @@ public class Options implements Serializable {
      * @param opt Short single-character name of the option.
      * @param description Self-documenting description.
      * @return The resulting Options instance.
+     * @throws IllegalArgumentException if the short name is empty or contains an invalid character.
      * @since 1.3
      */
     public Options addOption(final String opt, final String description) {
@@ -131,6 +133,7 @@ public class Options implements Serializable {
      * @param hasArg flag signaling if an argument is required after this option.
      * @param description Self-documenting description.
      * @return The resulting Options instance.
+     * @throws IllegalArgumentException if the short name is empty or either name contains an invalid character.
      */
     public Options addOption(final String opt, final String longOpt, final boolean hasArg, final String description) {
         addOption(new Option(opt, longOpt, hasArg, description));
@@ -201,6 +204,7 @@ public class Options implements Serializable {
      * @param hasArg flag signaling if an argument is required after this option.
      * @param description Self-documenting description.
      * @return The resulting Options instance.
+     * @throws IllegalArgumentException if the short name is empty or either name contains an invalid character.
      * @since 1.4
      */
     public Options addRequiredOption(final String opt, final String longOpt, final boolean hasArg, final String description) {

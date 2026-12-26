@@ -23,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeAll;
@@ -30,6 +31,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class OptionValidatorTest {
 
@@ -55,8 +58,6 @@ class OptionValidatorTest {
 
     private static final String NON_SPACING_MARK = "\u0CBF";
 
-    private static final String IDENTIFIER_IGNORABLE = "\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008";
-
     private static String acceptablePunctuation;
 
     private static String notAcceptablePunctuation;
@@ -69,6 +70,12 @@ class OptionValidatorTest {
 
     private static String restChars;
     private static String notRestChars;
+
+    private static IntStream controlAndFormatCharacters() {
+        final IntStream controls = IntStream.concat(IntStream.rangeClosed(0, 0x1F), IntStream.rangeClosed(0x7F, 0x9F));
+        final IntStream formats = IntStream.of(0x00AD, 0x061C, 0x200B, 0x200C, 0x200D, 0x202E, 0x2060, 0x2066, 0x2067, 0x2068, 0x2069, 0xFEFF, 0xE0001);
+        return IntStream.concat(controls, formats);
+    }
 
     private static Stream<Arguments> optionParameters() {
 
@@ -135,8 +142,7 @@ class OptionValidatorTest {
         }
         additionalOptonChars = sb.toString();
 
-        final String javaIdentifierPart = LETTERS + DIGITS + CURRENCY + acceptablePunctuation + COMBINING_MARK
-                + NON_SPACING_MARK + IDENTIFIER_IGNORABLE;
+        final String javaIdentifierPart = LETTERS + DIGITS + CURRENCY + acceptablePunctuation + COMBINING_MARK + NON_SPACING_MARK;
 
         firstChars = additionalOptonChars + javaIdentifierPart;
 
@@ -159,6 +165,18 @@ class OptionValidatorTest {
 
     }
 
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = { "file-name", "a b", "a=b", "-name", "résumé", "日本語", "a\u0303", "\uD801\uDC00", "\u2065" })
+    void testAcceptedLongOption(final String name) {
+        final Option option = new Option("x", name, false, "description");
+        assertEquals(name, option.getLongOpt());
+        assertEquals(name, Option.builder("x").longOpt(name).get().getLongOpt());
+        option.setLongOpt("previous");
+        option.setLongOpt(name);
+        assertEquals(name, option.getLongOpt());
+    }
+
     @Test
     void testExclusivity() {
         /* since we modify acceptable chars by add and removing ADDITIONAL* chars we must verify that they do not exist in the
@@ -169,6 +187,40 @@ class OptionValidatorTest {
         for (final char c : OptionValidator.ADDITIONAL_OPTION_CHARS) {
             assertFalse(Character.isJavaIdentifierPart(c), () -> String.format("'%s' should not be in 'ADDITIONAL_OPTION_CHARS", c));
         }
+    }
+
+    @ParameterizedTest
+    @MethodSource("controlAndFormatCharacters")
+    void testInvalidLongOption(final int codePoint) {
+        final String character = new String(Character.toChars(codePoint));
+        final String name = "a" + character + "b";
+        assertThrows(IllegalArgumentException.class, () -> OptionValidator.validateLongOption(character + "b"));
+        assertThrows(IllegalArgumentException.class, () -> OptionValidator.validateLongOption("a" + character));
+        final Option option = new Option("x", "previous", false, "description");
+        final IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> option.setLongOpt(name));
+        assertEquals(String.format("Invalid character U+%04X at index 1 in long option name.", codePoint), exception.getMessage());
+        assertEquals("previous", option.getLongOpt());
+        assertThrows(IllegalArgumentException.class, () -> Option.builder().longOpt(name));
+        assertThrows(IllegalArgumentException.class, () -> new Option("x", name, false, "description"));
+        assertThrows(IllegalArgumentException.class, () -> new Options().addOption("x", name, false, "description"));
+        assertThrows(IllegalArgumentException.class, () -> new Options().addRequiredOption("x", name, false, "description"));
+    }
+
+    @Test
+    void testInvalidLongOptionAfterSupplementaryCharacter() {
+        final String name = new String(Character.toChars(0x10400)) + "\u200D";
+        final IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> OptionValidator.validateLongOption(name));
+        assertEquals("Invalid character U+200D at index 2 in long option name.", exception.getMessage());
+    }
+
+    @ParameterizedTest
+    @MethodSource("controlAndFormatCharacters")
+    void testInvalidShortOption(final int codePoint) {
+        final String character = new String(Character.toChars(codePoint));
+        assertThrows(IllegalArgumentException.class, () -> Option.builder(character));
+        assertThrows(IllegalArgumentException.class, () -> OptionValidator.validate(character + "b"));
+        final IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> OptionValidator.validate("a" + character + "b"));
+        assertEquals(String.format("Invalid character U+%04X at index 1 in short option name.", codePoint), exception.getMessage());
     }
 
     @ParameterizedTest(name = "{2}")
