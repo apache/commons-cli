@@ -220,15 +220,31 @@ public class TextHelpAppendable extends FilterHelpAppendable {
         }
     }
 
+    /**
+     * Appends an ordered or unordered list followed by a blank line.
+     *
+     * <p>
+     * Entries wrap at the configured maximum width. Continuation lines, including those following an explicit line break, are indented by
+     * {@value #DEFAULT_LIST_INDENT} spaces in addition to the configured left padding.
+     * </p>
+     *
+     * @param ordered Whether to number the list entries.
+     * @param list The entries to append. A {@code null} or empty list produces no output.
+     * @throws IOException If an output error occurs.
+     * @throws IllegalArgumentException If a line has less than one character of available width after accounting for indentation.
+     * @see #setMaxWidth(int)
+     */
     @Override
     public void appendList(final boolean ordered, final Collection<CharSequence> list) throws IOException {
         if (list != null && !list.isEmpty()) {
+            final int maxWidth = textStyleBuilder.getMaxWidth();
             final TextStyle.Builder builder = TextStyle.builder().setLeftPad(textStyleBuilder.getLeftPad()).setIndent(DEFAULT_LIST_INDENT);
             int i = 1;
             for (final CharSequence line : list) {
                 final String entry = ordered ? String.format(" %s. %s", i++, Util.defaultValue(line, BLANK_LINE))
                         : String.format(" * %s", Util.defaultValue(line, BLANK_LINE));
-                builder.setMaxWidth(Math.min(textStyleBuilder.getMaxWidth(), entry.length()));
+                // Allow room for the continuation indent without padding short entries to the full output width.
+                builder.setMaxWidth((int) Math.min(maxWidth, (long) entry.length() + DEFAULT_LIST_INDENT));
                 printQueue(makeColumnQueue(entry, builder.get()));
             }
             output.append(System.lineSeparator());

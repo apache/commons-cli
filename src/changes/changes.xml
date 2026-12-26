@@ -46,6 +46,7 @@
       <action type="fix" dev="ggregory" due-to="Gary Gregory">Preserve the converter for the final option in PatternOptionBuilder.parsePattern(String) (f017).</action>
       <action type="fix" dev="ggregory" due-to="Gary Gregory">Initialize an unspecified argument count to one in Option.setOptionalArg(true), consistent with Option.Builder.optionalArg(true) (f019).</action>
       <action type="fix" dev="ggregory" due-to="Gary Gregory" issue="CLI-221">Document how to parse comma-separated values from a single option argument while preserving positional arguments.</action>
+      <action type="fix" dev="ggregory" due-to="Naveed Khan, Gary Gregory">Fix incorrect wrapping of short multiline list entries in TextHelpAppendable.appendList() (#442).</action>
       <!-- ADD -->
       <action type="fix" dev="ggregory" due-to="Elric, Gary Gregory">Add AbstractHelpFormatter.printHelp(String, Options).</action>
       <!-- UPDATE -->

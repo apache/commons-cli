@@ -27,11 +27,13 @@ import java.util.Collections;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Queue;
+import java.util.stream.Stream;
 
 import org.apache.commons.io.IOUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -40,6 +42,19 @@ import org.junit.jupiter.params.provider.ValueSource;
  * Tests {@link TextHelpAppendable}.
  */
 final class TextHelpAppendableTest {
+
+    private static Stream<Arguments> appendListParameters() {
+        final int width = TextHelpAppendable.DEFAULT_WIDTH;
+        return Stream.of(
+                Arguments.of(false, width, "a\nb", Arrays.asList("  * a", "        b")),
+                Arguments.of(true, width, "a\nb", Arrays.asList("  1. a", "        b")),
+                Arguments.of(false, width, "ab\ncd", Arrays.asList("  * ab", "        cd")),
+                Arguments.of(false, width, "a\r\nb", Arrays.asList("  * a", "        b")),
+                Arguments.of(true, width, "a\nlongword", Arrays.asList("  1. a", "        longword")),
+                Arguments.of(false, 8, "ab\ncd", Arrays.asList("  * ab", "        c", "        d")),
+                Arguments.of(false, 10, "abc def xy", Arrays.asList("  * abc def", "        xy")),
+                Arguments.of(false, 10, "a\nabc def", Arrays.asList("  * a", "        abc", "        def")));
+    }
 
     private StringBuilder sb;
     private TextHelpAppendable underTest;
@@ -157,6 +172,27 @@ final class TextHelpAppendableTest {
         underTest.appendList(false, null);
         actual = IOUtils.readLines(new StringReader(sb.toString()));
         assertEquals(expected, actual, "null list failed");
+    }
+
+    @Test
+    void testAppendListAtIndentWidth() {
+        underTest.setMaxWidth(TextHelpAppendable.DEFAULT_LIST_INDENT);
+        assertThrows(IllegalArgumentException.class, () -> underTest.appendList(false, Collections.singletonList("a\nb")));
+    }
+
+    @Test
+    void testAppendListWithMixedEntries() throws IOException {
+        underTest.appendList(true, Arrays.asList("first", "a\nb", "last"));
+        assertEquals(String.join(System.lineSeparator(), "  1. first", "  2. a", "        b", "  3. last", "", ""), sb.toString());
+    }
+
+    @ParameterizedTest
+    @MethodSource("appendListParameters")
+    void testAppendListWrapping(final boolean ordered, final int width, final String entry, final List<String> expected) throws IOException {
+        underTest.setMaxWidth(width);
+        underTest.appendList(ordered, Collections.singletonList(entry));
+        final String newline = System.lineSeparator();
+        assertEquals(String.join(newline, expected) + newline + newline, sb.toString());
     }
 
     @Test
