@@ -37,6 +37,13 @@ import java.util.function.Supplier;
  * <p>
  * Additionally, any left-over or unrecognized arguments, are available for further processing.
  * </p>
+ *
+ * <p>
+ * {@link #getParsedOptionValue(Option)} and {@link #getParsedOptionValues(Option)} use the supplied option's converter. The latter also uses the option's
+ * declared type as the component type of the converted array. The overloads that take a name or character obtain the converter and type from the first
+ * processed option matching that name. The {@link OptionGroup} overloads look up the selected option by name.
+ * </p>
+ *
  * <p>
  * The {@code getParsedOptionValue} and {@code getParsedOptionValues} methods apply the option's {@link Converter} each time stored option values are retrieved
  * and do not cache the result, so a converter with side effects repeats them on each call. For example, the default converter for {@code FileInputStream}
@@ -588,12 +595,17 @@ public class CommandLine implements Serializable {
     }
 
     /**
-     * Gets a version of this {@code Option} converted to a particular type.
+     * Gets the first argument value converted using the supplied option's converter.
      *
-     * @param option The option.
-     * @param <T> The return type for the method.
-     * @return The value parsed into a particular object or null if the option is not set.
-     * @throws ParseException if there are problems turning the option value into the desired type.
+     * <p>
+     * This method takes the first available value from processed options that are {@linkplain Option#equals(Object) equal} to the supplied option.
+     * To use the processed option's converter, call {@link #getParsedOptionValue(String)}.
+     * </p>
+     *
+     * @param option The option that identifies the values and supplies the converter.
+     * @param <T> The type of the converted value.
+     * @return The converted value, or {@code null} if no argument value is available.
+     * @throws ParseException if conversion fails.
      * @see PatternOptionBuilder
      * @since 1.5.0
      */
@@ -602,13 +614,14 @@ public class CommandLine implements Serializable {
     }
 
     /**
-     * Gets a version of this {@code Option} converted to a particular type.
+     * Gets the first argument value converted using the supplied option's converter.
      *
-     * @param option The option.
-     * @param defaultValue The default value to return if opt is not set.
-     * @param <T> The return type for the method.
-     * @return The value parsed into a particular object or the defaultValue if the option is not set.
-     * @throws ParseException if there are problems turning the option value into the desired type.
+     * @param option The option that identifies the values and supplies the converter.
+     * @param defaultValue The supplier of the default value to use if no argument value is available.
+     * @param <T> The type of the converted value.
+     * @return The converted value, or the supplied default if no argument value is available.
+     * @throws ParseException if conversion fails.
+     * @see #getParsedOptionValue(Option)
      * @see PatternOptionBuilder
      * @since 1.7.0
      */
@@ -629,13 +642,14 @@ public class CommandLine implements Serializable {
     }
 
     /**
-     * Gets a version of this {@code Option} converted to a particular type.
+     * Gets the first argument value converted using the supplied option's converter.
      *
-     * @param option The option.
-     * @param defaultValue The default value to return if opt is not set.
-     * @param <T> The return type for the method.
-     * @return The value parsed into a particular object or the defaultValue if the option is not set.
-     * @throws ParseException if there are problems turning the option value into the desired type.
+     * @param option The option that identifies the values and supplies the converter.
+     * @param defaultValue The default value to use if no argument value is available.
+     * @param <T> The type of the converted value.
+     * @return The converted value, or {@code defaultValue} if no argument value is available.
+     * @throws ParseException if conversion fails.
+     * @see #getParsedOptionValue(Option)
      * @see PatternOptionBuilder
      * @since 1.7.0
      */
@@ -779,12 +793,18 @@ public class CommandLine implements Serializable {
     }
 
     /**
-     * Gets a version of this {@code Option} converted to an array of a particular type.
+     * Gets the argument values converted using the supplied option's converter.
      *
-     * @param option The option.
-     * @param <T> The array type for the return value.
-     * @return The values parsed into an array of objects or null if the option is not set.
-     * @throws ParseException if there are problems turning the option value into the desired type.
+     * <p>
+     * This method collects all values from processed options that are {@linkplain Option#equals(Object) equal} to the supplied option.
+     * The supplied option determines the {@linkplain Option#getType() component type} of the array.
+     * To use the processed option's converter and type, call {@link #getParsedOptionValues(String)}.
+     * </p>
+     *
+     * @param option The option that identifies the values and supplies the converter and array component type.
+     * @param <T> The component type of the returned array.
+     * @return The converted values, or {@code null} if no argument value is available.
+     * @throws ParseException if conversion fails.
      * @see PatternOptionBuilder
      * @since 1.10.0
      */
@@ -793,13 +813,14 @@ public class CommandLine implements Serializable {
     }
 
     /**
-     * Gets a version of this {@code Option} converted to an array of a particular type.
+     * Gets the argument values converted using the supplied option's converter.
      *
-     * @param option The option.
-     * @param defaultValue The default value to return if opt is not set.
-     * @param <T> The array type for the return value.
-     * @return The values parsed into an array of objects or the defaultValue if the option is not set.
-     * @throws ParseException if there are problems turning the option value into the desired type.
+     * @param option The option that identifies the values and supplies the converter and array component type.
+     * @param defaultValue The supplier of the default value to use if no argument value is available.
+     * @param <T> The component type of the returned array.
+     * @return The converted values, or the supplied default if no argument value is available.
+     * @throws ParseException if conversion fails.
+     * @see #getParsedOptionValues(Option)
      * @see PatternOptionBuilder
      * @since 1.10.0
      */
@@ -825,13 +846,14 @@ public class CommandLine implements Serializable {
     }
 
     /**
-     * Gets a version of this {@code Option} converted to an array of a particular type.
+     * Gets the argument values converted using the supplied option's converter.
      *
-     * @param option The option.
-     * @param defaultValue The default value to return if opt is not set.
-     * @param <T> The array type for the return value.
-     * @return The values parsed into an array of objects or the defaultValue if the option is not set.
-     * @throws ParseException if there are problems turning the option value into the desired type.
+     * @param option The option that identifies the values and supplies the converter and array component type.
+     * @param defaultValue The default value to use if no argument value is available.
+     * @param <T> The component type of the returned array.
+     * @return The converted values, or {@code defaultValue} if no argument value is available.
+     * @throws ParseException if conversion fails.
+     * @see #getParsedOptionValues(Option)
      * @see PatternOptionBuilder
      * @since 1.10.0
      */

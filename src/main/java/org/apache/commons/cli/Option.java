@@ -565,6 +565,16 @@ public class Option implements Cloneable, Serializable {
         }
     }
 
+    /**
+     * Tests whether the given object is an option with the same short and long names.
+     *
+     * <p>
+     * The argument values, type, and converter do not affect equality.
+     * </p>
+     *
+     * @param obj The object to compare with this option.
+     * @return Whether both option names match their counterparts.
+     */
     @Override
     public boolean equals(final Object obj) {
         if (this == obj) {
