@@ -901,6 +901,16 @@ class DefaultParserTest extends AbstractParserTestCase {
     }
 
     @Test
+    void testPropertiesAllowJavaPropertyWithKeyOnly() throws ParseException {
+        options.addOption(Option.builder("D").numberOfArgs(2).valueSeparator('=').get());
+        final Properties properties = new Properties();
+        properties.setProperty("D", "verbose");
+
+        final CommandLine line = new DefaultParser().parse(options, new String[0], properties);
+        assertEquals("true", line.getOptionProperties("D").getProperty("verbose"));
+    }
+
+    @Test
     void testPropertiesDoNotChangeRegisteredOption() throws ParseException {
         final Options options = new Options();
         options.addOption(Option.builder("o").hasArg().get());
@@ -931,6 +941,17 @@ class DefaultParserTest extends AbstractParserTestCase {
     }
 
     @Test
+    void testPropertiesIgnoreIncompleteDefaultForExplicitOption() throws ParseException {
+        final Option pair = Option.builder("p").longOpt("pair").numberOfArgs(2).valueSeparator(',').get();
+        options.addOption(pair);
+        final Properties properties = new Properties();
+        properties.setProperty("pair", "incomplete");
+
+        final CommandLine line = new DefaultParser().parse(options, new String[] { "-p", "one", "two" }, properties);
+        assertArrayEquals(new String[] { "one", "two" }, line.getOptionValues(pair));
+    }
+
+    @Test
     void testPropertiesPreserveExistingOptionValue() throws ParseException {
         final Option option = Option.builder("o").hasArg().get();
         option.getValuesList().add("preset");
@@ -942,6 +963,38 @@ class DefaultParserTest extends AbstractParserTestCase {
 
         assertEquals("preset", cmd.getOptionValue("o"));
         assertEquals("preset", option.getValue());
+    }
+
+    @Test
+    void testPropertiesRejectIncompletePresetValues() {
+        final Option pair = Option.builder("p").numberOfArgs(2).valueSeparator(',').get();
+        pair.getValuesList().add("preset");
+        options.addOption(pair);
+        final Properties properties = new Properties();
+        properties.setProperty("p", "one,two");
+
+        final MissingArgumentException ex = assertThrows(MissingArgumentException.class, () -> new DefaultParser().parse(options, new String[0], properties));
+        assertEquals(pair, ex.getOption());
+        assertArrayEquals(new String[] { "preset" }, pair.getValues());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = { true, false })
+    void testPropertiesRequireAllOptionArguments(final boolean required) throws ParseException {
+        final Option pair = Option.builder().longOpt("pair").required(required).numberOfArgs(2).valueSeparator(',').get();
+        options.addOption(pair);
+        final DefaultParser defaultParser = new DefaultParser();
+        final Properties properties = new Properties();
+        properties.setProperty("pair", "one");
+
+        final MissingArgumentException ex = assertThrows(MissingArgumentException.class, () -> defaultParser.parse(options, new String[0], properties));
+        assertEquals(pair, ex.getOption());
+        assertArrayEquals(new String[] { "one" }, ex.getOption().getValues());
+        assertNull(pair.getValues());
+
+        properties.setProperty("pair", "one,two");
+        final CommandLine line = defaultParser.parse(options, new String[0], properties);
+        assertArrayEquals(new String[] { "one", "two" }, line.getOptionValues(pair));
     }
 
     @Test

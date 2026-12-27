@@ -78,6 +78,8 @@
         Use -D key=value to set the property when -D uses '=' as its value separator.</action>
       <action type="fix" dev="ggregory" due-to="Gary Gregory">Make DefaultParser consume and validate the remaining required arguments when a value is attached to a short option.
         For example, if -p requires two arguments, -pone two now supplies both values. Using -pone alone throws MissingArgumentException.</action>
+      <action type="fix" dev="ggregory" due-to="Gary Gregory">Make DefaultParser reject property defaults that supply too few option arguments.
+        For example, if --pair takes two comma-separated values, pair=one now throws MissingArgumentException. Use pair=one,two to supply both values.</action>
       <!-- ADD -->
       <action type="fix" dev="ggregory" due-to="Elric, Gary Gregory">Add AbstractHelpFormatter.printHelp(String, Options).</action>
       <!-- UPDATE -->

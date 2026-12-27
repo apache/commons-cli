@@ -503,7 +503,7 @@ public class DefaultParser implements CommandLineParser {
     }
 
     /**
-     * Sets the values of Options using the values in {@code properties}.
+     * Applies property defaults and checks each option's required arguments.
      *
      * @param properties The value properties to be processed.
      */
@@ -530,6 +530,7 @@ public class DefaultParser implements CommandLineParser {
                     if (currentOption.isValuesEmpty()) {
                         currentOption.processValue(stripLeadingAndTrailingQuotesDefaultOff(value));
                     }
+                    checkRequiredArgs();
                 } else if ("yes".equalsIgnoreCase(value) || "true".equalsIgnoreCase(value) || "1".equalsIgnoreCase(value)) {
                     // only add the option to the CommandLine if the value is yes, true or 1
                     handleOption(opt);
@@ -758,7 +759,8 @@ public class DefaultParser implements CommandLineParser {
      *
      * <p>
      * A value from {@code properties} is only used for an option that is not on the command line and has no value yet. Property values are added to the
-     * returned {@link CommandLine} without changing the values of the registered options.
+     * returned {@link CommandLine} without changing the values of the registered options. After processing any value separator, the parser throws
+     * {@link MissingArgumentException} if the option still requires an argument.
      * </p>
      *
      * @param options         The specified Options.
