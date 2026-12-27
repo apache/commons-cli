@@ -17,14 +17,18 @@
 package org.apache.commons.cli.help;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.io.StringReader;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
+import java.util.stream.Stream;
 
 import org.apache.commons.cli.Option;
 import org.apache.commons.cli.OptionGroup;
@@ -32,11 +36,21 @@ import org.apache.commons.cli.Options;
 import org.apache.commons.cli.example.XhtmlHelpAppendable;
 import org.apache.commons.io.IOUtils;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 /**
  * Tests {@link HelpFormatter}.
  */
 class HelpFormatterTest {
+
+    private static Stream<Arguments> comparatorParameters() {
+        return Stream.of(
+                Arguments.of(AbstractHelpFormatter.DEFAULT_COMPARATOR, "a", "b", "c"),
+                Arguments.of(AbstractHelpFormatter.DEFAULT_COMPARATOR.reversed(), "c", "b", "a"),
+                Arguments.of(null, "b", "a", "c"));
+    }
 
     private Options getTestGroups() {
         // @formatter:off
@@ -59,6 +73,22 @@ class HelpFormatterTest {
         // @formatter:on
     }
 
+    @ParameterizedTest
+    @MethodSource("comparatorParameters")
+    void testComparatorOrder(final Comparator<Option> comparator, final String first, final String second, final String third) {
+        final HelpFormatter formatter = HelpFormatter.builder().setComparator(comparator).get();
+        final Options options = new Options().addOption("b", "B").addOption("a", "A").addOption("c", "C");
+        final List<Option> expected = Arrays.asList(options.getOption(first), options.getOption(second), options.getOption(third));
+
+        assertEquals(expected, formatter.sort(options));
+        assertEquals(expected, formatter.sort(options.getOptions()));
+        assertEquals(String.format("[-%s] [-%s] [-%s]", first, second, third), formatter.toSyntaxOptions(options));
+
+        final OptionGroup group = new OptionGroup();
+        options.getOptions().forEach(group::addOption);
+        assertEquals(String.format("[-%s | -%s | -%s]", first, second, third), formatter.toSyntaxOptions(group));
+    }
+
     @Test
     void testDefault() {
         final StringBuilder sb = new StringBuilder();
@@ -67,6 +97,17 @@ class HelpFormatterTest {
         assertEquals(serializer, formatter.getSerializer(), "Unexpected helpAppendable tests may fail unexpectedly");
         assertEquals(AbstractHelpFormatter.DEFAULT_COMPARATOR, formatter.getComparator(), "Unexpected comparator tests may fail unexpectedly");
         assertEquals(AbstractHelpFormatter.DEFAULT_SYNTAX_PREFIX, formatter.getSyntaxPrefix(), "Unexpected syntax prefix tests may fail unexpectedly");
+    }
+
+    @Test
+    void testDisableSorting() {
+        final HelpFormatter.Builder builder = HelpFormatter.builder().setComparator(null);
+        assertNull(builder.getComparator());
+        final HelpFormatter formatter = builder.get();
+        assertNull(formatter.getComparator());
+        assertTrue(formatter.sort((Iterable<Option>) null).isEmpty());
+        assertTrue(formatter.sort((Options) null).isEmpty());
+        assertTrue(formatter.sort(Collections.emptyList()).isEmpty());
     }
 
     @Test

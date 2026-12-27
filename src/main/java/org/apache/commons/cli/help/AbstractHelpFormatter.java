@@ -83,9 +83,9 @@ public abstract class AbstractHelpFormatter {
         }
 
         /**
-         * Gets the comparator to sort lists of options.
+         * Gets the comparator for sorting options.
          *
-         * @return The comparator to sort lists of options.
+         * @return The comparator, or {@code null} if sorting is disabled.
          */
         protected Comparator<Option> getComparator() {
             return comparator;
@@ -119,10 +119,16 @@ public abstract class AbstractHelpFormatter {
         }
 
         /**
-         * Sets the comparator to use for sorting options. If set to {@code null} no sorting is performed.
+         * Sets the comparator for sorting options.
          *
-         * @param comparator The comparator to use for sorting options.
+         * <p>
+         * By default, {@link AbstractHelpFormatter#DEFAULT_COMPARATOR} compares option keys ignoring case.
+         * Setting the comparator to {@code null} preserves the iteration order of the input options.
+         * </p>
+         *
+         * @param comparator The comparator to use, or {@code null} to disable sorting.
          * @return {@code this} instance.
+         * @see AbstractHelpFormatter#sort(Iterable)
          */
         public B setComparator(final Comparator<Option> comparator) {
             this.comparator = comparator;
@@ -208,14 +214,14 @@ public abstract class AbstractHelpFormatter {
     protected AbstractHelpFormatter(final Builder<?, ?> builder) {
         this.helpAppendable = Objects.requireNonNull(builder.getHelpAppendable(), "helpAppendable");
         this.optionFormatBuilder = Objects.requireNonNull(builder.getOptionFormatBuilder(), "optionFormatBuilder");
-        this.comparator = Objects.requireNonNull(builder.getComparator(), "comparator");
+        this.comparator = builder.getComparator();
         this.optionGroupSeparator = Util.defaultValue(builder.getOptionGroupSeparator(), "");
     }
 
     /**
      * Gets the comparator for sorting options.
      *
-     * @return The comparator for sorting options.
+     * @return The comparator, or {@code null} if sorting is disabled.
      */
     protected Comparator<Option> getComparator() {
         return comparator;
@@ -383,25 +389,29 @@ public abstract class AbstractHelpFormatter {
     }
 
     /**
-     * Creates a new list of options ordered by the comparator.
+     * Copies the options into a new list, sorting them if a comparator is configured.
      *
-     * @param options The Options to sort.
-     * @return A new list of options ordered by the comparator.
+     * @param options The options to copy, or {@code null} for an empty list.
+     * @return A new list in comparator order, or in iteration order if sorting is disabled.
+     * @see Builder#setComparator(Comparator)
      */
     public List<Option> sort(final Iterable<Option> options) {
         final List<Option> result = new ArrayList<>();
         if (options != null) {
             options.forEach(result::add);
-            result.sort(comparator);
+            if (comparator != null) {
+                result.sort(comparator);
+            }
         }
         return result;
     }
 
     /**
-     * Creates a new list of options ordered by the comparator.
+     * Copies the options into a new list, sorting them if a comparator is configured.
      *
-     * @param options The Options to sort.
-     * @return A new list of options ordered by the comparator.
+     * @param options The options to copy, or {@code null} for an empty list.
+     * @return A new list in comparator order, or in the iteration order of {@link Options#getOptions()} if sorting is disabled.
+     * @see #sort(Iterable)
      */
     public List<Option> sort(final Options options) {
         return sort(options == null ? null : options.getOptions());
