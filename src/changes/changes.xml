@@ -69,6 +69,7 @@
       <action type="fix" dev="ggregory" due-to="Gary Gregory">Show optional arguments independently of whether the option is required in HelpFormatter usage syntax and option tables.</action>
       <action type="fix" dev="ggregory" due-to="Gary Gregory">Make HelpFormatter use the configured comparator for option tables as well as usage syntax.
         The default comparator sorts by option key ignoring case. Use setComparator(null) to preserve input order.</action>
+      <action type="fix" dev="ggregory" due-to="Gary Gregory">Preserve argument name and optional delimiters in existing OptionFormatter instances when reusing the builder.</action>
       <!-- ADD -->
       <action type="fix" dev="ggregory" due-to="Elric, Gary Gregory">Add AbstractHelpFormatter.printHelp(String, Options).</action>
       <!-- UPDATE -->

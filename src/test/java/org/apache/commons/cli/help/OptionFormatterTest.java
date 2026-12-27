@@ -143,6 +143,29 @@ class OptionFormatterTest {
     }
 
     @Test
+    void testBuilderReusePreservesArgumentNameDelimiters() {
+        final Option option = Option.builder("o").hasArg().get();
+        final OptionFormatter.Builder builder = OptionFormatter.builder();
+        final OptionFormatter first = builder.build(option);
+        final OptionFormatter second = builder.setArgumentNameDelimiters("(", ")").build(option);
+
+        assertEquals("<arg>", first.getArgName());
+        assertEquals("[-o <arg>]", first.toSyntaxOption());
+        assertEquals("[-o (arg)]", second.toSyntaxOption());
+    }
+
+    @Test
+    void testBuilderReusePreservesOptionalDelimiters() {
+        final Option option = Option.builder("v").optionalArg(true).argName("LEVEL").get();
+        final OptionFormatter.Builder builder = OptionFormatter.builder().setOptionalDelimiters("{", "}");
+        final OptionFormatter first = builder.build(option);
+        final OptionFormatter second = builder.setOptionalDelimiters("(", ")").build(option);
+
+        assertEquals("{-v {<LEVEL>}}", first.toSyntaxOption());
+        assertEquals("(-v (<LEVEL>))", second.toSyntaxOption());
+    }
+
+    @Test
     void testCli343Part1() {
         assertThrows(IllegalStateException.class, () -> Option.builder().required(false).build());
         assertThrows(IllegalStateException.class, () -> Option.builder().required(false).get());

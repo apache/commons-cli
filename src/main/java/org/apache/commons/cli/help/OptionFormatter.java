@@ -16,7 +16,6 @@
  */
 package org.apache.commons.cli.help;
 
-import java.util.Arrays;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -67,14 +66,14 @@ public final class OptionFormatter {
          * Default constructor. Uses the defaults specified in {@link OptionFormatter}.
          */
         private Builder() {
-            argNameDelimiters = Arrays.copyOf(DEFAULT_ARG_NAME_DELIMITERS, 2);
+            argNameDelimiters = DEFAULT_ARG_NAME_DELIMITERS.clone();
             defaultArgName = DEFAULT_ARG_NAME;
             deprecatedFormatFunction = NO_DEPRECATED_FORMAT;
             longOptPrefix = DEFAULT_LONG_OPT_PREFIX;
             optPrefix = DEFAULT_OPT_PREFIX;
             optSeparator = DEFAULT_OPT_SEPARATOR;
             optArgSeparator = DEFAULT_OPT_ARG_SEPARATOR;
-            optionalDelimiters = Arrays.copyOf(DEFAULT_OPTIONAL_DELIMITERS, 2);
+            optionalDelimiters = DEFAULT_OPTIONAL_DELIMITERS.clone();
         }
 
         /**
@@ -89,8 +88,8 @@ public final class OptionFormatter {
          * @see #setSyntaxFormatFunction(BiFunction)
          */
         public Builder(final OptionFormatter optionFormatter) {
-            optionalDelimiters = Arrays.copyOf(optionFormatter.optionalDelimiters, 2);
-            argNameDelimiters = Arrays.copyOf(optionFormatter.argNameDelimiters, 2);
+            optionalDelimiters = optionFormatter.optionalDelimiters.clone();
+            argNameDelimiters = optionFormatter.argNameDelimiters.clone();
             defaultArgName = optionFormatter.defaultArgName;
             optPrefix = optionFormatter.optPrefix;
             longOptPrefix = optionFormatter.longOptPrefix;
@@ -101,10 +100,14 @@ public final class OptionFormatter {
         }
 
         /**
-         * Build an OptionFormatter to format the specified option.
+         * Builds an {@link OptionFormatter} for the specified option.
          *
-         * @param option The Option to format.
-         * @return An OptionFormatter to format the specified option.
+         * <p>
+         * Changing this builder's delimiters after the call does not affect the returned formatter.
+         * </p>
+         *
+         * @param option The option to format.
+         * @return A formatter for the specified option.
          */
         public OptionFormatter build(final Option option) {
             return new OptionFormatter(option, this);
@@ -376,8 +379,8 @@ public final class OptionFormatter {
      * @param builder The Builder that specifies the various formatting options.
      */
     private OptionFormatter(final Option option, final Builder builder) {
-        this.optionalDelimiters = builder.optionalDelimiters;
-        this.argNameDelimiters = builder.argNameDelimiters;
+        this.optionalDelimiters = builder.optionalDelimiters.clone();
+        this.argNameDelimiters = builder.argNameDelimiters.clone();
         this.defaultArgName = builder.defaultArgName;
         this.optPrefix = builder.optPrefix;
         this.longOptPrefix = builder.longOptPrefix;
