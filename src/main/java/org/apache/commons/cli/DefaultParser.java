@@ -18,6 +18,7 @@
 package org.apache.commons.cli;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Enumeration;
 import java.util.List;
 import java.util.Objects;
@@ -812,7 +813,8 @@ public class DefaultParser implements CommandLineParser {
         currentOption = null;
         expectedOpts = new ArrayList<>(options.getRequiredOptions());
         // clear the data from the groups
-        for (final OptionGroup optionGroup : options.getOptionGroups()) {
+        final Collection<OptionGroup> optionGroups = options.getOptionGroups();
+        for (final OptionGroup optionGroup : optionGroups) {
             optionGroup.setSelected(null);
         }
         cmd = CommandLine.builder().setDeprecatedHandler(deprecatedHandler).get();
@@ -826,6 +828,7 @@ public class DefaultParser implements CommandLineParser {
         // add the default options
         handleProperties(properties);
         checkRequiredOptions();
+        cmd.saveOptionGroupSelections(optionGroups);
         return cmd;
     }
 

@@ -20,9 +20,12 @@ package org.apache.commons.cli;
 import java.io.Serializable;
 import java.lang.reflect.Array;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Properties;
 import java.util.function.Consumer;
@@ -41,7 +44,13 @@ import java.util.function.Supplier;
  * <p>
  * {@link #getParsedOptionValue(Option)} and {@link #getParsedOptionValues(Option)} use the supplied option's converter. The latter also uses the option's
  * declared type as the component type of the converted array. The overloads that take a name or character obtain the converter and type from the first
- * processed option matching that name. The {@link OptionGroup} overloads look up the selected option by name.
+ * processed option matching that name.
+ * </p>
+ *
+ * <p>
+ * The {@link OptionGroup} overloads use the first processed option whose {@linkplain Option#getKey() key} matches the group's selection at the end of
+ * this parse. Reusing the same {@link Options} for another parse can change {@link OptionGroup#getSelected()} without affecting these lookups. For groups
+ * outside the parse, or for manually built or deserialized command lines, these overloads look up the group's current selection by name.
  * </p>
  *
  * <p>
@@ -172,6 +181,9 @@ public class CommandLine implements Serializable {
      * </p>
      */
     private final transient Consumer<Option> deprecatedHandler;
+
+    /** Maps each group in this parse to its selected key, or null if unselected. Group identities are not serialized. */
+    private transient Map<OptionGroup, String> groupSelections;
 
     /**
      * Creates a command line.
@@ -534,10 +546,7 @@ public class CommandLine implements Serializable {
      * @since 1.9.0
      */
     public String[] getOptionValues(final OptionGroup optionGroup) {
-        if (optionGroup == null || !optionGroup.isSelected()) {
-            return null;
-        }
-        return getOptionValues(optionGroup.getSelected());
+        return getOptionValues(resolveOption(optionGroup));
     }
 
     /**
@@ -683,10 +692,7 @@ public class CommandLine implements Serializable {
      * @since 1.9.0
      */
     public <T> T getParsedOptionValue(final OptionGroup optionGroup, final Supplier<T> defaultValue) throws ParseException {
-        if (optionGroup == null || !optionGroup.isSelected()) {
-            return get(defaultValue);
-        }
-        return getParsedOptionValue(optionGroup.getSelected(), defaultValue);
+        return getParsedOptionValue(resolveOption(optionGroup), defaultValue);
     }
 
     /**
@@ -887,10 +893,7 @@ public class CommandLine implements Serializable {
      * @since 1.10.0
      */
     public <T> T[] getParsedOptionValues(final OptionGroup optionGroup, final Supplier<T[]> defaultValue) throws ParseException {
-        if (optionGroup == null || !optionGroup.isSelected()) {
-            return get(defaultValue);
-        }
-        return getParsedOptionValues(optionGroup.getSelected(), defaultValue);
+        return getParsedOptionValues(resolveOption(optionGroup), defaultValue);
     }
 
     /**
@@ -1014,10 +1017,7 @@ public class CommandLine implements Serializable {
      * @since 1.9.0
      */
     public boolean hasOption(final OptionGroup optionGroup) {
-        if (optionGroup == null || !optionGroup.isSelected()) {
-            return false;
-        }
-        return hasOption(optionGroup.getSelected());
+        return hasOption(resolveOption(optionGroup));
     }
 
     /**
@@ -1054,6 +1054,23 @@ public class CommandLine implements Serializable {
     }
 
     /**
+     * Finds the option selected for this group during parsing.
+     *
+     * @param optionGroup The option group, may be null.
+     * @return The first occurrence of the selected option, or {@code null} if none was selected.
+     */
+    private Option resolveOption(final OptionGroup optionGroup) {
+        if (optionGroup == null) {
+            return null;
+        }
+        if (groupSelections != null && groupSelections.containsKey(optionGroup)) {
+            final String key = groupSelections.get(optionGroup);
+            return key == null ? null : options.stream().filter(option -> key.equals(option.getKey())).findFirst().orElse(null);
+        }
+        return optionGroup.isSelected() ? resolveOption(optionGroup.getSelected()) : null;
+    }
+
+    /**
      * Retrieves the option object given the long or short option as a String
      *
      * @param optionName short or long name of the option, may be null.
@@ -1067,5 +1084,17 @@ public class CommandLine implements Serializable {
                     .findFirst().orElse(null);
         }
         return null;
+    }
+
+    /**
+     * Records the selections for this parse, including groups for which no option was selected.
+     *
+     * @param optionGroups The groups registered for this parse.
+     */
+    void saveOptionGroupSelections(final Collection<OptionGroup> optionGroups) {
+        if (!optionGroups.isEmpty()) {
+            groupSelections = new IdentityHashMap<>(optionGroups.size());
+            optionGroups.forEach(group -> groupSelections.put(group, group.getSelected()));
+        }
     }
 }

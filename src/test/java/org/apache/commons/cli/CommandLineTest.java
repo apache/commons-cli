@@ -22,11 +22,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Properties;
 import java.util.function.Supplier;
@@ -1018,5 +1021,55 @@ class CommandLineTest {
         assertNull(cmd.getParsedOptionValue((Option) null));
         assertNull(cmd.getOptionValue((OptionGroup) null));
         assertNull(cmd.getParsedOptionValue((OptionGroup) null));
+    }
+
+    @Test
+    void testOptionGroupAfterRemovingFirstOccurrence() throws ParseException {
+        final OptionGroup group = new OptionGroup().addOption(Option.builder("n").hasArg().type(Integer.class).deprecated().get());
+        final List<Option> warnings = new ArrayList<>();
+        final DefaultParser parser = DefaultParser.builder().setDeprecatedHandler(warnings::add).get();
+        final CommandLine line = parser.parse(new Options().addOptionGroup(group), new String[] { "-n", "1", "-n", "2" });
+        final Iterator<Option> iterator = line.iterator();
+        iterator.next();
+        iterator.remove();
+        final Option remaining = iterator.next();
+        remaining.setType(String.class);
+
+        assertEquals("2", line.<String>getParsedOptionValue(group));
+        assertSame(remaining, warnings.get(0));
+    }
+
+    @Test
+    void testOptionGroupAfterReuseWithRepeatedValues() throws ParseException {
+        final Option number = Option.builder("n").longOpt("number").hasArg().type(Integer.class).get();
+        final OptionGroup group = new OptionGroup().addOption(number).addOption(Option.builder("f").get());
+        final Options options = new Options().addOptionGroup(group);
+        final DefaultParser parser = new DefaultParser();
+        final CommandLine numbers = parser.parse(options, new String[] { "-n", "1", "--number", "2" });
+        final CommandLine flag = parser.parse(options, new String[] { "-f" });
+
+        // Conversion must use the option stored in the parsed command line.
+        number.setType(String.class);
+        assertArrayEquals(new String[] { "1", "2" }, numbers.getOptionValues(group));
+        assertEquals(Integer.valueOf(1), numbers.<Integer>getParsedOptionValue(group));
+        assertArrayEquals(new Integer[] { 1, 2 }, numbers.<Integer>getParsedOptionValues(group));
+        assertEquals("f", group.getSelected());
+        assertTrue(flag.hasOption(group));
+        assertNull(flag.getOptionValue(group));
+    }
+
+    @Test
+    void testOptionGroupWithoutSelectionAfterReuse() throws ParseException {
+        final OptionGroup group = new OptionGroup().addOption(Option.builder("f").longOpt("file").hasArg().get());
+        final Options options = new Options().addOptionGroup(group).addOption("x", "f", true, "Output format");
+        final DefaultParser parser = new DefaultParser();
+        final CommandLine format = parser.parse(options, new String[] { "-x", "text" });
+        final CommandLine file = parser.parse(options, new String[] { "-x", "text", "-f", "out.txt" });
+
+        // The long name of the unrelated option matches the selected member's short name.
+        assertEquals("text", format.getOptionValue("x"));
+        assertFalse(format.hasOption(group));
+        assertNull(format.getOptionValue(group));
+        assertEquals("out.txt", file.getOptionValue(group));
     }
 }

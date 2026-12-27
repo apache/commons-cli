@@ -19,6 +19,7 @@ package org.apache.commons.cli;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Enumeration;
 import java.util.List;
 import java.util.ListIterator;
@@ -162,7 +163,8 @@ public abstract class Parser implements CommandLineParser {
         // clear out the data in options in case it's been used before (CLI-71)
         options.helpOptions().forEach(Option::clearValues);
         // clear the data from the groups
-        for (final OptionGroup optionGroup : options.getOptionGroups()) {
+        final Collection<OptionGroup> optionGroups = options.getOptionGroups();
+        for (final OptionGroup optionGroup : optionGroups) {
             optionGroup.setSelected(null);
         }
         // initialize members
@@ -212,6 +214,7 @@ public abstract class Parser implements CommandLineParser {
         }
         processProperties(properties);
         checkRequiredOptions();
+        cmd.saveOptionGroupSelections(optionGroups);
         return cmd;
     }
 

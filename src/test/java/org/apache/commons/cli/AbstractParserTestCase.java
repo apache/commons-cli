@@ -455,6 +455,48 @@ public abstract class AbstractParserTestCase {
     }
 
     @Test
+    void testOptionGroupReuse() throws ParseException {
+        final OptionGroup group = new OptionGroup()
+                .addOption(Option.builder("a").hasArg().get())
+                .addOption(Option.builder().longOpt("beta").hasArg().get());
+        final Options options = new Options().addOptionGroup(group);
+        final CommandLine first = parser.parse(options, new String[] { "-a", "one" });
+        final CommandLine second = parser.parse(options, new String[] { "--beta", "two" });
+
+        assertTrue(first.hasOption(group));
+        assertEquals("one", first.getOptionValue(group));
+        assertEquals("two", second.getOptionValue(group));
+        assertEquals("beta", group.getSelected());
+
+        final CommandLine empty = parser.parse(options, new String[0]);
+        assertFalse(group.isSelected());
+        assertFalse(empty.hasOption(group));
+        assertEquals("fallback", empty.getOptionValue(group, "fallback"));
+        assertTrue(second.hasOption(group));
+        assertEquals("two", second.getOptionValue(group));
+    }
+
+    @Test
+    void testOptionGroupsSharingAnOption() throws ParseException {
+        final Option shared = Option.builder("a").hasArg().get();
+        final OptionGroup first = new OptionGroup().addOption(shared).addOption(Option.builder("b").hasArg().get());
+        final OptionGroup second = new OptionGroup().addOption(shared).addOption(Option.builder("c").hasArg().get());
+        final Options options = new Options().addOptionGroup(first).addOptionGroup(second);
+
+        // Options associates a shared option with the last group that registered it.
+        final CommandLine one = parser.parse(options, new String[] { "-a", "one" });
+        assertFalse(one.hasOption(first));
+        assertEquals("one", one.getOptionValue(second));
+
+        final CommandLine both = parser.parse(options, new String[] { "-a", "one", "-b", "two" });
+        assertEquals("b", first.getSelected());
+        assertEquals("a", second.getSelected());
+        assertEquals("two", both.getOptionValue(first));
+        assertEquals("one", both.getOptionValue(second));
+        assertFalse(one.hasOption(first));
+    }
+
+    @Test
     void testPartialLongOptionSingleDash() throws Exception {
         final String[] args = { "-ver" };
 
@@ -613,6 +655,10 @@ public abstract class AbstractParserTestCase {
         assertFalse(cmd.hasOption("b"));
         assertTrue(cmd.hasOption("x"));
         assertFalse(cmd.hasOption("y"));
+
+        parser.parse(options, new String[0]);
+        assertTrue(cmd.hasOption(optionGroup1));
+        assertTrue(cmd.hasOption(optionGroup2));
     }
 
     @Test
