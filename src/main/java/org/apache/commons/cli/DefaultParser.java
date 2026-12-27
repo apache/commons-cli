@@ -19,6 +19,7 @@ package org.apache.commons.cli;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Enumeration;
 import java.util.List;
 import java.util.Objects;
@@ -30,6 +31,11 @@ import org.apache.commons.cli.help.OptionFormatter;
 
 /**
  * Default parser.
+ *
+ * <p>
+ * If one option's long name is another option's short name, two leading hyphens select the long name.
+ * For example, given {@code -i, --input} and {@code -input, --config}, {@code --input} selects {@code -i} and {@code -input} selects {@code --config}.
+ * </p>
  *
  * @since 1.3
  */
@@ -387,7 +393,7 @@ public class DefaultParser implements CommandLineParser {
         final String t = Util.stripLeadingHyphens(token);
         for (int i = t.length() - 1; i > 1; i--) {
             final String prefix = t.substring(0, i);
-            if (options.hasLongOption(prefix) && options.getOption(prefix).acceptsArg()) {
+            if (options.hasLongOption(prefix) && options.getMatchedLongOption(prefix, Collections.emptyList()).acceptsArg()) {
                 return prefix;
             }
         }
@@ -404,11 +410,7 @@ public class DefaultParser implements CommandLineParser {
         if (allowPartialMatching) {
             return options.getMatchingOptions(token);
         }
-        final List<String> matches = new ArrayList<>(1);
-        if (options.hasLongOption(token)) {
-            matches.add(options.getOption(token).getLongOpt());
-        }
-        return matches;
+        return options.hasLongOption(token) ? Collections.singletonList(Util.stripLeadingHyphens(token)) : Collections.emptyList();
     }
 
     /**
@@ -454,70 +456,35 @@ public class DefaultParser implements CommandLineParser {
     }
 
     /**
-     * Handles the following tokens:
-     *
-     * <pre>
-     * --L --L=V --L V --l
-     * </pre>
+     * Handles an exact or abbreviated long option, with or without an equals sign.
      *
      * @param token The command line token to handle.
+     * @throws ParseException if the option cannot be parsed.
      */
     private void handleLongOption(final String token) throws ParseException {
-        if (indexOfEqual(token) == -1) {
-            handleLongOptionWithoutEqual(token);
-        } else {
-            handleLongOptionWithEqual(token);
-        }
-    }
-
-    /**
-     * Handles the following tokens:
-     *
-     * <pre>
-     * --L=V -L=V --l=V -l=V
-     * </pre>
-     *
-     * @param token The command line token to handle.
-     */
-    private void handleLongOptionWithEqual(final String token) throws ParseException {
         final int pos = indexOfEqual(token);
-        final String value = token.substring(pos + 1);
-        final String opt = token.substring(0, pos);
-        final List<String> matchingOpts = getMatchingLongOptions(opt);
-        if (matchingOpts.isEmpty()) {
+        final String name = pos == -1 ? token : token.substring(0, pos);
+        final List<String> matches = getMatchingLongOptions(name);
+        if (matches.isEmpty()) {
             handleUnknownToken(currentToken);
-        } else if (matchingOpts.size() > 1 && !options.hasLongOption(opt)) {
-            throw new AmbiguousOptionException(opt, matchingOpts);
-        } else {
-            final String key = options.hasLongOption(opt) ? opt : matchingOpts.get(0);
-            final Option option = options.getOption(key);
-            if (option.acceptsArg()) {
-                handleOption(option);
-                handleAttachedValue(value);
-            } else {
-                handleUnknownToken(currentToken);
-            }
+            return;
         }
-    }
-
-    /**
-     * Handles the following tokens:
-     *
-     * <pre>
-     * --L -L --l -l
-     * </pre>
-     *
-     * @param token The command line token to handle.
-     */
-    private void handleLongOptionWithoutEqual(final String token) throws ParseException {
-        final List<String> matchingOpts = getMatchingLongOptions(token);
-        if (matchingOpts.isEmpty()) {
-            handleUnknownToken(currentToken);
-        } else if (matchingOpts.size() > 1 && !options.hasLongOption(token)) {
-            throw new AmbiguousOptionException(token, matchingOpts);
+        final Option option;
+        if (options.hasLongOption(name)) {
+            // An exact single-dash name retains short-key precedence, including with an equals sign.
+            option = name.startsWith(OptionFormatter.DEFAULT_LONG_OPT_PREFIX) ? options.getMatchedLongOption(name, matches) : options.getOption(name);
+        } else if (matches.size() > 1) {
+            throw new AmbiguousOptionException(name, matches);
         } else {
-            final String key = options.hasLongOption(token) ? token : matchingOpts.get(0);
-            handleOption(options.getOption(key));
+            option = options.getMatchedLongOption(matches.get(0), matches);
+        }
+        if (pos != -1 && !option.acceptsArg()) {
+            handleUnknownToken(currentToken);
+            return;
+        }
+        handleOption(option);
+        if (pos != -1) {
+            handleAttachedValue(token.substring(pos + 1));
         }
     }
 
@@ -594,12 +561,12 @@ public class DefaultParser implements CommandLineParser {
                 handleOption(options.getOption(token));
             } else if (!getMatchingLongOptions(token).isEmpty()) {
                 // -L or -l
-                handleLongOptionWithoutEqual(hyphenToken);
+                handleLongOption(hyphenToken);
             } else {
                 // look for a long prefix (-Xmx512m)
                 final String opt = getLongPrefix(token);
                 if (opt != null) {
-                    handleOption(options.getOption(opt));
+                    handleOption(options.getMatchedLongOption(opt, Collections.emptyList()));
                     handleAttachedValue(token.substring(opt.length()));
                 } else if (isJavaProperty(token)) {
                     // -SV1 (-Dflag)
@@ -632,7 +599,7 @@ public class DefaultParser implements CommandLineParser {
                 handleAttachedValue(value);
             } else {
                 // -L=V or -l=V
-                handleLongOptionWithEqual(hyphenToken);
+                handleLongOption(hyphenToken);
             }
         }
     }

@@ -266,6 +266,31 @@ public class Options implements Serializable {
     }
 
     /**
+     * Gets the option for a previously matched long name, even when another option has the same short name.
+     *
+     * @param opt The matched long name, optionally prefixed with one or two hyphens.
+     * @param matches The long names already found by the parser, or an empty list for an attached value.
+     * @return The matching option.
+     */
+    Option getMatchedLongOption(final String opt, final List<String> matches) {
+        final Option option = getOption(opt);
+        // A subclass may already have resolved the long name. Do not follow its short name to another option.
+        final String name = matches.size() == 1 ? matches.get(0) : Util.stripLeadingHyphens(opt);
+        if (option == null || option.getOpt() == null || name.equals(option.getLongOpt())) {
+            return option;
+        }
+        // A case-insensitive lookup can change the spelling, but the short name must still match the requested name.
+        final String shortName = option.getOpt();
+        if (shortName.equals(name) || shortName.equalsIgnoreCase(name) && hasShortOption(opt)) {
+            final Option byLongName = longOpts.get(shortName);
+            if (byLongName != null && byLongName != shortOpts.get(shortName)) {
+                return byLongName;
+            }
+        }
+        return option;
+    }
+
+    /**
      * Gets the options with a long name starting with the name specified.
      *
      * @param opt The partial name of the option, may be {@code null}.

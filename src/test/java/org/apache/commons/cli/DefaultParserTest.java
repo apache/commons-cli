@@ -25,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Properties;
 import java.util.Set;
@@ -46,7 +47,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 class DefaultParserTest extends AbstractParserTestCase {
 
     /** Looks up options registered with lowercase names regardless of the input case. */
-    private static final class CaseInsensitiveOptions extends Options {
+    private static class CaseInsensitiveOptions extends Options {
 
         private static final long serialVersionUID = 1L;
 
@@ -55,8 +56,18 @@ class DefaultParserTest extends AbstractParserTestCase {
         }
 
         @Override
+        public List<String> getMatchingOptions(final String opt) {
+            return super.getMatchingOptions(normalize(opt));
+        }
+
+        @Override
         public Option getOption(final String opt) {
             return super.getOption(normalize(opt));
+        }
+
+        @Override
+        public boolean hasLongOption(final String opt) {
+            return super.hasLongOption(normalize(opt));
         }
 
         @Override
@@ -251,6 +262,18 @@ class DefaultParserTest extends AbstractParserTestCase {
     }
 
     @ParameterizedTest
+    @ValueSource(booleans = { true, false })
+    void testCaseInsensitiveLongOptionCollidingWithShortName(final boolean allowPartialMatching) throws ParseException {
+        final Options options = new CaseInsensitiveOptions().addOption("i", "input", true, "Input").addOption("input", "config", false, "Config");
+        final DefaultParser parser = DefaultParser.builder().setAllowPartialMatching(allowPartialMatching).get();
+        final CommandLine line = parser.parse(options, new String[] { "--INPUT", "one", "--INPUT=two", "-INPUTthree", "--CONFIG" });
+
+        assertArrayEquals(new String[] { "one", "two", "three" }, line.getOptionValues("i"));
+        assertTrue(line.hasOption("config"));
+        assertTrue(line.getArgList().isEmpty());
+    }
+
+    @ParameterizedTest
     @CsvSource({ "-X, x", "-ZZ, zz", "-I, i", "-VERBOSE, verbose" })
     void testCaseInsensitiveOptionKeys(final String token, final String key) throws ParseException {
         final Options options = new CaseInsensitiveOptions()
@@ -383,6 +406,17 @@ class DefaultParserTest extends AbstractParserTestCase {
         assertTrue(e.getMessage().contains("-d"));
     }
 
+    @Test
+    void testLongOnlyOptionKeepsPrecedenceOverSharedLongName() throws ParseException {
+        final Option input = Option.builder().longOpt("input").hasArg().get();
+        final Options options = new Options().addOption(input).addOption("i", "input", false, "Flag");
+        final CommandLine line = parser.parse(options, new String[] { "--input", "one", "--inp=two", "-inputthree" });
+
+        assertArrayEquals(new String[] { "one", "two", "three" }, line.getOptionValues(input));
+        assertFalse(line.hasOption("i"));
+        assertTrue(line.getArgList().isEmpty());
+    }
+
     @ParameterizedTest
     @ValueSource(booleans = { true, false })
     void testLongOnlyOptionKeysWithSingleDash(final boolean allowPartialMatching) throws ParseException {
@@ -424,6 +458,105 @@ class DefaultParserTest extends AbstractParserTestCase {
         final CommandLine line = defaultParser.parse(options, new String[] { "-Dkey=" + value });
         assertArrayEquals(new String[] { "key", expected }, line.getOptionValues("D"));
         assertEquals(expected, line.getOptionProperties("D").getProperty("key"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "true, --input data", "false, --input data",
+        "true, --input=data", "false, --input=data",
+        "true, --inp data", "true, --inp=data",
+        "true, -inp data", "true, -inp=data",
+        "true, -inputdata", "false, -inputdata"
+    })
+    void testLongOptionCollidingWithShortName(final boolean allowPartialMatching, final String input) throws ParseException {
+        final Options options = new Options().addOption("i", "input", true, "Input").addOption("input", "config", false, "Config");
+        final DefaultParser parser = DefaultParser.builder().setAllowPartialMatching(allowPartialMatching).get();
+        final CommandLine line = parser.parse(options, input.split(" "));
+
+        assertEquals("data", line.getOptionValue("i"));
+        assertFalse(line.hasOption("config"));
+        assertTrue(line.getArgList().isEmpty());
+    }
+
+    @Test
+    void testLongOptionCollidingWithShortNameKeepsFlagSemantics() throws ParseException {
+        final Options options = new Options().addOption("x", "input", false, "Input").addOption("input", "config", true, "Config");
+        final CommandLine line = parser.parse(options, new String[] { "--input", "data" });
+
+        assertTrue(line.hasOption("x"));
+        assertFalse(line.hasOption("config"));
+        assertArrayEquals(new String[] { "data" }, line.getArgs());
+        assertThrows(UnrecognizedOptionException.class, () -> parser.parse(options, new String[] { "--input=data" }));
+        assertThrows(UnrecognizedOptionException.class, () -> parser.parse(options, new String[] { "-inputdata" }));
+    }
+
+    @Test
+    void testLongOptionCollidingWithShortNamePreservesExactShortKey() throws ParseException {
+        final Options options = new Options().addOption("i", "input", true, "Input").addOption("input", "config", true, "Config");
+        final CommandLine line = parser.parse(options, new String[] { "-input", "one", "-input=two" });
+
+        assertEquals("config", options.getOption("--input").getLongOpt());
+        assertArrayEquals(new String[] { "one", "two" }, line.getOptionValues("config"));
+        assertFalse(line.hasOption("i"));
+    }
+
+    @Test
+    void testLongOptionCollisionWithPartialMatchingDisabled() throws ParseException {
+        final Options options = new Options() {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            public List<String> getMatchingOptions(final String opt) {
+                throw new AssertionError("Unexpected partial lookup for " + opt);
+            }
+        };
+        options.addOption("i", "input", true, "Input").addOption("input", "config", false, "Config");
+        final DefaultParser parser = DefaultParser.builder().setAllowPartialMatching(false).get();
+        final CommandLine line = parser.parse(options, new String[] { "--input=one", "-inputtwo", "--config" });
+
+        assertArrayEquals(new String[] { "one", "two" }, line.getOptionValues("i"));
+        assertTrue(line.hasOption("config"));
+        assertThrows(UnrecognizedOptionException.class, () -> parser.parse(options, new String[] { "--inp=three" }));
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "true, --input", "true, --inp", "false, --input" })
+    void testLongOptionHonorsLookupOverrideWithOverlappingNames(final boolean allowPartialMatching, final String token) throws ParseException {
+        final Option input = new Option("i", "input", true, "Input");
+        final Options options = new CaseInsensitiveOptions() {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            public Option getOption(final String opt) {
+                return "input".equalsIgnoreCase(Util.stripLeadingHyphens(opt)) ? input : super.getOption(opt);
+            }
+        };
+        options.addOption(input).addOption("input", "config", false, "Config").addOption("z", "i", false, "Other");
+        final DefaultParser parser = DefaultParser.builder().setAllowPartialMatching(allowPartialMatching).get();
+        final CommandLine line = parser.parse(options, new String[] { token, "one", "--INPUT=two", "-INPUTthree" });
+
+        assertArrayEquals(new String[] { "one", "two", "three" }, line.getOptionValues("i"));
+        assertFalse(line.hasOption("config"));
+        assertFalse(line.hasOption("z"));
+        assertTrue(line.getArgList().isEmpty());
+    }
+
+    @Test
+    void testLongOptionHonorsLookupOverrideWithoutCollision() throws ParseException {
+        final Option registered = new Option("i", "input", false, "Flag");
+        final Option replacement = new Option("i", "input", true, "Input");
+        final Options options = new Options() {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            public Option getOption(final String opt) {
+                final Option option = super.getOption(opt);
+                return option == registered ? replacement : option;
+            }
+        };
+        options.addOption(registered);
+        final CommandLine line = parser.parse(options, new String[] { "--input=one", "--inp=two", "-inputthree" });
+        assertArrayEquals(new String[] { "one", "two", "three" }, line.getOptionValues("i"));
     }
 
     @ParameterizedTest
