@@ -187,6 +187,11 @@ class TypeHandlerTest {
     }
 
     @Test
+    void testCreateDateInvalid() {
+        assertThrows(IllegalArgumentException.class, () -> TypeHandler.createDate("not a date"));
+    }
+
+    @Test
     void testCreateFile() {
         final File file = FileUtils.current().getAbsoluteFile();
         assertEquals(file, TypeHandler.createFile(file.toString()));
