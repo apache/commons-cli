@@ -593,7 +593,7 @@ public class DefaultParser implements CommandLineParser {
                 final Option option = options.getOption(opt);
                 if (option != null && option.acceptsArg()) {
                     handleOption(option);
-                    currentOption.processValue(value);
+                    currentOption.processValue(stripLeadingAndTrailingQuotesDefaultOff(value));
                     currentOption = null;
                 } else {
                     handleUnknownToken(hyphenToken);

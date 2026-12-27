@@ -486,6 +486,13 @@ class DefaultParserTest extends AbstractParserTestCase {
     @Disabled("Test case handled in the parameterized tests as \"DEFAULT behavior\"")
     void testShortOptionConcatenatedQuoteHandling() throws Exception {
     }
+    @Test
+    void testShortOptionWithEqualsStripsQuotes() throws ParseException {
+        final Options options = new Options().addOption(Option.builder("o").hasArg().get());
+        final CommandLine commandLine = DefaultParser.builder().setStripLeadingAndTrailingQuotes(true).get().parse(options, new String[] { "-o=\"x\"" });
+        assertEquals("x", commandLine.getOptionValue("o"));
+    }
+
 
     @ParameterizedTest
     @ValueSource(strings = { "-o", "--opt" })
