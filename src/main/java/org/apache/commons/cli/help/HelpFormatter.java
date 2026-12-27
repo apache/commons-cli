@@ -176,19 +176,11 @@ public class HelpFormatter extends AbstractHelpFormatter {
         styles.add(builder.get());
         // setup the rows for the table.
         final List<List<String>> rows = new ArrayList<>();
-        final StringBuilder sb = new StringBuilder();
         options.forEach(option -> {
             final List<String> row = new ArrayList<>();
             // create an option formatter to correctly format the parts of the option
             final OptionFormatter formatter = getOptionFormatBuilder().build(option);
-            sb.setLength(0);
-            // append the opt values.
-            sb.append(formatter.getBothOpt());
-            // append the arg name if it exists.
-            if (option.hasArg()) {
-                sb.append(" ").append(formatter.getArgName());
-            }
-            row.add(sb.toString());
+            row.add(formatter.getBothOpt() + formatter.formatArgument(OptionFormatter.DEFAULT_OPT_ARG_SEPARATOR));
             // append the "since" value if desired.
             if (showSince) {
                 row.add(formatter.getSince());

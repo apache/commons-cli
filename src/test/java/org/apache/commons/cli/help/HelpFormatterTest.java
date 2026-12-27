@@ -38,6 +38,7 @@ import org.apache.commons.io.IOUtils;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /**
@@ -108,6 +109,32 @@ class HelpFormatterTest {
         assertTrue(formatter.sort((Iterable<Option>) null).isEmpty());
         assertTrue(formatter.sort((Options) null).isEmpty());
         assertTrue(formatter.sort(Collections.emptyList()).isEmpty());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "true,  false, -v <LEVEL>,     -v <LEVEL>",
+        "true,  true,  -v [<LEVEL>],   -v [<LEVEL>]",
+        "false, false, [-v <LEVEL>],   -v <LEVEL>",
+        "false, true,  [-v [<LEVEL>]], -v [<LEVEL>]"
+    })
+    void testOptionalArgument(final boolean required, final boolean optionalArg, final String syntax, final String label) {
+        final HelpFormatter formatter = HelpFormatter.builder().get();
+        final Option option = Option.builder("v").required(required).hasArg().optionalArg(optionalArg).argName("LEVEL").get();
+        final Options options = new Options().addOption(option);
+        assertEquals(syntax, formatter.toSyntaxOptions(options));
+        assertEquals(label, formatter.getTableDefinition(options.getOptions()).rows().iterator().next().get(0));
+    }
+
+    @Test
+    void testOptionalArgumentInOptionGroup() {
+        final HelpFormatter formatter = HelpFormatter.builder().get();
+        final OptionGroup group = new OptionGroup()
+                .addOption(Option.builder("q").get())
+                .addOption(Option.builder().longOpt("verbose").optionalArg(true).get());
+        assertEquals("[-q | --verbose [<arg>]]", formatter.toSyntaxOptions(group));
+        group.setRequired(true);
+        assertEquals("-q | --verbose [<arg>]", formatter.toSyntaxOptions(group));
     }
 
     @Test

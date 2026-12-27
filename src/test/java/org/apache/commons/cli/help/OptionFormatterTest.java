@@ -287,6 +287,23 @@ class OptionFormatterTest {
                 "complex deprecated option failure");
     }
 
+    @ParameterizedTest
+    @CsvSource({ "' ', -v {(LEVEL)}", "=, -v{=(LEVEL)}", "' = ', -v {= (LEVEL)}", "'', -v{(LEVEL)}", ", -v{(LEVEL)}" })
+    void testOptionalArgumentDelimiters(final String separator, final String expected) {
+        final Option option = Option.builder("v").optionalArg(true).argName("LEVEL").get();
+        final OptionFormatter formatter = OptionFormatter.builder().setOptionalDelimiters("{", "}").setArgumentNameDelimiters("(", ")")
+                .setOptArgSeparator(separator).build(option);
+        assertEquals("(LEVEL)", formatter.getArgName());
+        assertEquals(expected, formatter.toSyntaxOption(true));
+        assertEquals("{" + expected + "}", formatter.toSyntaxOption(false));
+    }
+
+    @Test
+    void testOptionalArgumentWithZeroArguments() {
+        final Option option = Option.builder("v").optionalArg(true).numberOfArgs(0).get();
+        assertEquals("[-v]", OptionFormatter.builder().setOptArgSeparator("=").build(option).toSyntaxOption());
+    }
+
     @Test
     void testSetArgumentNameDelimiters() {
         final Option option = Option.builder().option("o").longOpt("opt").hasArg().get();

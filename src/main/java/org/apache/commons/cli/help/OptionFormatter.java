@@ -57,7 +57,7 @@ public final class OptionFormatter {
         /** The separator between the option name and the argument name. */
         private String optArgSeparator;
 
-        /** The delimiters surrounding optional {@link Option} instances. */
+        /** The delimiters for options and arguments that may be omitted. */
         private final String[] optionalDelimiters;
 
         /** A function to convert the {@link OptionFormatter} into an entry in the syntax description. */
@@ -167,7 +167,7 @@ public final class OptionFormatter {
          *
          * <p>
          * The default separator is a space ({@link OptionFormatter#DEFAULT_OPT_ARG_SEPARATOR}). For example, setting the separator to {@code "="}
-         * changes {@code [-o <arg>]} to {@code [-o=<arg>]}.
+         * changes {@code [-o <arg>]} to {@code [-o=<arg>]}. For an optional argument, the equals sign is also optional, as in {@code -o[=<arg>]}.
          * </p>
          *
          * @param optArgSeparator The separator, or {@code null} or an empty string to omit it.
@@ -181,7 +181,12 @@ public final class OptionFormatter {
         }
 
         /**
-         * Specifies the starting and ending delimiters for optional {@link Option} instances.
+         * Sets the delimiters for options and arguments that may be omitted.
+         *
+         * <p>
+         * The default syntax marks these independently. For example, a required option with an optional argument appears as {@code -v [<LEVEL>]}.
+         * If the option is also optional, it appears as {@code [-v [<LEVEL>]]}.
+         * </p>
          *
          * @param begin The beginning delimiter.
          * @param end   The ending delimiter.
@@ -245,7 +250,7 @@ public final class OptionFormatter {
         }
     }
 
-    /** The default delimiters for optional arguments */
+    /** The default delimiters for options and arguments that may be omitted. */
     private static final String[] DEFAULT_OPTIONAL_DELIMITERS = { "[", "]" };
 
     /** The default delimiters for an argument name */
@@ -355,7 +360,7 @@ public final class OptionFormatter {
     /** The separator between the option name and the argument name. */
     private final String optArgSeparator;
 
-    /** The delimiters for optional {@link Option}s. */
+    /** The delimiters for options and arguments that may be omitted. */
     private final String[] optionalDelimiters;
 
     /** The method to convert an Option formatter into a syntax notation. */
@@ -381,15 +386,32 @@ public final class OptionFormatter {
         this.deprecatedFormatFunction = builder.deprecatedFormatFunction;
         this.option = option;
         this.syntaxFormatFunction = builder.syntaxFormatFunction != null ? builder.syntaxFormatFunction : (o, required) -> {
-            final StringBuilder buff = new StringBuilder();
-            final String argName = o.getArgName();
-            buff.append(Util.defaultValue(o.getOpt(), o.getLongOpt()));
-            if (!Util.isEmpty(argName)) {
-                buff.append(o.optArgSeparator).append(argName);
-            }
+            final String syntax = Util.defaultValue(o.getOpt(), o.getLongOpt()) + o.formatArgument(o.optArgSeparator);
             final boolean requiredFlg = required == null ? o.isRequired() : required;
-            return requiredFlg ? buff.toString() : o.toOptional(buff.toString());
+            return requiredFlg ? syntax : o.toOptional(syntax);
         };
+    }
+
+    /**
+     * Formats the argument for the usage syntax or help table.
+     *
+     * @param separator The separator between the option and its argument.
+     * @return The separator and formatted argument, or an empty string if the option takes no argument.
+     */
+    String formatArgument(final String separator) {
+        final String argName = getArgName();
+        if (argName.isEmpty()) {
+            return "";
+        }
+        if (!option.hasOptionalArg()) {
+            return separator + argName;
+        }
+        // Keep leading spacing outside the delimiters, but include separators such as "=" in the optional text.
+        final int start = Util.indexOfNonWhitespace(separator, 0);
+        if (start < 0) {
+            return separator + toOptional(argName);
+        }
+        return separator.substring(0, start) + toOptional(separator.substring(start) + argName);
     }
 
     /**
