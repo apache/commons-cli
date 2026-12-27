@@ -211,6 +211,23 @@ class CommandLineTest {
         return lst.stream();
     }
 
+    private static Stream<Arguments> createPrimitiveOptionValuesParameters() {
+        return Stream.of(
+            Arguments.of(primitiveOption(boolean.class, "1"::equals), new Boolean[] { true, false }),
+            Arguments.of(primitiveOption(byte.class, Byte::valueOf), new Byte[] { 1, 2 }),
+            Arguments.of(primitiveOption(char.class, value -> value.charAt(0)), new Character[] { '1', '2' }),
+            Arguments.of(primitiveOption(double.class, Double::valueOf), new Double[] { 1d, 2d }),
+            Arguments.of(primitiveOption(float.class, Float::valueOf), new Float[] { 1f, 2f }),
+            Arguments.of(primitiveOption(int.class, Integer::valueOf), new Integer[] { 1, 2 }),
+            Arguments.of(primitiveOption(long.class, Long::valueOf), new Long[] { 1L, 2L }),
+            Arguments.of(primitiveOption(short.class, Short::valueOf), new Short[] { 1, 2 }),
+            Arguments.of(primitiveOption(void.class, value -> null), new Void[2]));
+    }
+
+    private static Option primitiveOption(final Class<?> type, final Converter<?, ?> converter) {
+        return Option.builder("n").hasArgs().type(type).converter(converter).get();
+    }
+
     char asChar(final Option opt) {
         return opt.getOpt().charAt(0);
     }
@@ -777,6 +794,16 @@ class CommandLineTest {
         checkHandler(false, handler, opt);
     }
 
+    @ParameterizedTest
+    @MethodSource("createPrimitiveOptionValuesParameters")
+    void testGetParsedOptionValuesBoxesPrimitiveTypes(final Option option, final Object[] expected) throws ParseException {
+        final CommandLine line = new DefaultParser().parse(new Options().addOption(option), new String[] { "-n", "1", "2" });
+        assertEquals(expected[0], line.getParsedOptionValue("n"));
+        final Object[] values = line.getParsedOptionValues("n");
+        assertSame(expected.getClass(), values.getClass());
+        assertArrayEquals(expected, values);
+    }
+
     @Test
     void testGetParsedOptionValuesClosesFileInputStreamsOnFailure(@TempDir final Path dir) throws Exception {
         final String file = Files.createFile(dir.resolve("input")).toString();
@@ -860,6 +887,22 @@ class CommandLineTest {
     }
 
     @Test
+    void testGetParsedOptionValuesPrimitiveConversionFailure() throws ParseException {
+        final Option option = primitiveOption(int.class, Integer::valueOf);
+        final CommandLine line = new DefaultParser().parse(new Options().addOption(option), new String[] { "-n", "1", "invalid" });
+        final ParseException failure = assertThrows(ParseException.class, () -> line.getParsedOptionValues(option));
+        assertInstanceOf(NumberFormatException.class, failure.getCause());
+    }
+
+    @Test
+    void testGetParsedOptionValuesPrimitiveTypeMismatch() throws ParseException {
+        final Option option = primitiveOption(int.class, Long::valueOf);
+        final CommandLine line = new DefaultParser().parse(new Options().addOption(option), new String[] { "-n", "1" });
+        final ParseException failure = assertThrows(ParseException.class, () -> line.getParsedOptionValues('n'));
+        assertInstanceOf(ClassCastException.class, failure.getCause());
+    }
+
+    @Test
     void testGetParsedOptionValuesReturnsOpenFileInputStreams(@TempDir final Path dir) throws Exception {
         final String file = Files.write(dir.resolve("input"), new byte[] { 42 }).toString();
         final Options options = new Options().addOption(Option.builder("f").hasArgs().type(FileInputStream.class).get());
@@ -869,6 +912,15 @@ class CommandLineTest {
             assertEquals(42, first.read());
             assertEquals(42, second.read());
         }
+    }
+
+    @Test
+    void testGetParsedOptionValuesUsesTypeBeforeDeprecatedHandlerRuns() throws ParseException {
+        final Option option = Option.builder("n").deprecated().hasArg().type(Integer.class).converter(Integer::valueOf).get();
+        final DefaultParser parser = DefaultParser.builder().setDeprecatedHandler(opt -> opt.setType(Number.class)).get();
+        final CommandLine line = parser.parse(new Options().addOption(option), new String[] { "-n", "1" });
+        assertSame(Integer[].class, line.getParsedOptionValues(option).getClass());
+        assertSame(Number[].class, line.getParsedOptionValues(option).getClass());
     }
 
     /**

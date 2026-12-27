@@ -18,6 +18,7 @@
 package org.apache.commons.cli;
 
 import java.io.Serializable;
+import java.lang.invoke.MethodType;
 import java.lang.reflect.Array;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -43,8 +44,8 @@ import java.util.function.Supplier;
  *
  * <p>
  * {@link #getParsedOptionValue(Option)} and {@link #getParsedOptionValues(Option)} use the supplied option's converter. The latter also uses the option's
- * declared type as the component type of the converted array. The overloads that take a name or character obtain the converter and type from the first
- * processed option matching that name.
+ * declared type as the component type of the converted array, using the corresponding wrapper class for primitive types. The overloads that take a name
+ * or character obtain the converter and type from the first processed option matching that name.
  * </p>
  *
  * <p>
@@ -815,6 +816,11 @@ public class CommandLine implements Serializable {
      * To use the processed option's converter and type, call {@link #getParsedOptionValues(String)}.
      * </p>
      *
+     * <p>
+     * For a primitive type, the array uses the corresponding wrapper class. The option's converter must return values compatible with that class.
+     * For example, an option configured with {@code type(int.class).converter(Integer::valueOf)} produces an {@code Integer[]}.
+     * </p>
+     *
      * @param option The option that identifies the values and supplies the converter and array component type.
      * @param <T> The component type of the returned array.
      * @return The converted values, or {@code null} if no argument value is available.
@@ -843,18 +849,20 @@ public class CommandLine implements Serializable {
         if (option == null) {
             return get(defaultValue);
         }
-        final Class<? extends T> clazz = (Class<? extends T>) option.getType();
+        // Capture the type before getOptionValues can invoke the deprecation handler.
+        final Class<?> type = (Class<?>) option.getType();
         final String[] values = getOptionValues(option);
         if (values == null) {
             return get(defaultValue);
         }
-        final T[] result = (T[]) Array.newInstance(clazz, values.length);
         try (ConversionBatch batch = new ConversionBatch()) {
+            final Class<?> componentType = type.isPrimitive() ? MethodType.methodType(type).wrap().returnType() : type;
+            final Object[] result = (Object[]) Array.newInstance(componentType, values.length);
             for (int i = 0; i < values.length; i++) {
-                result[i] = clazz.cast(batch.convert(option.getConverter(), values[i]));
+                result[i] = componentType.cast(batch.convert(option.getConverter(), values[i]));
             }
             batch.commit();
-            return result;
+            return (T[]) result;
         } catch (final Exception e) {
             throw ParseException.wrap(e);
         }
