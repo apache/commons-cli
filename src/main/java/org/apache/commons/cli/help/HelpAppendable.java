@@ -106,7 +106,7 @@ public interface HelpAppendable extends Appendable {
     /**
      * Appends a table.
      *
-     * @param table The table definition to write, null is a noop.
+     * @param table The table definition to write. A {@code null} table produces no output.
      * @throws IOException If an output error occurs.
      */
     void appendTable(TableDefinition table) throws IOException;

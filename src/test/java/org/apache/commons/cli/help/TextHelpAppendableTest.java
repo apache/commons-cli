@@ -278,6 +278,13 @@ final class TextHelpAppendableTest {
         assertEquals(expected, actual, "no rows test failed");
     }
 
+    @Test
+    void testAppendTableNull() throws IOException {
+        sb.append("Existing output");
+        underTest.appendTable(null);
+        assertEquals("Existing output", sb.toString());
+    }
+
     @ParameterizedTest
     @ValueSource(strings = { "", "H" })
     void testAppendTableWithSingleCharacterColumn(final String header) throws IOException {
