@@ -30,12 +30,21 @@ import org.apache.commons.cli.Option;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /**
  * Tests {@link OptionFormatter}.
  */
 class OptionFormatterTest {
+
+    private static Stream<Arguments> copyConstructorSeparators() {
+        return Stream.of(
+                Arguments.of(OptionFormatter.builder(), "[-o <arg>]"),
+                Arguments.of(OptionFormatter.builder().setOptArgSeparator("="), "[-o=<arg>]"),
+                Arguments.of(OptionFormatter.builder().setOptArgSeparator(""), "[-o<arg>]"),
+                Arguments.of(OptionFormatter.builder().setOptArgSeparator(null), "[-o<arg>]"));
+    }
 
     public static Stream<Arguments> deprecatedAttributesData() {
         final List<Arguments> lst = new ArrayList<>();
@@ -88,7 +97,7 @@ class OptionFormatterTest {
 
         underTest = OptionFormatter.from(option);
         assertEquals("[what]", underTest.toOptional("what"));
-        assertEquals("", underTest.toOptional(""), "enpty string should return empty string");
+        assertEquals("", underTest.toOptional(""), "empty string should return empty string");
         assertEquals("", underTest.toOptional(null), "null should return empty string");
 
         underTest = OptionFormatter.builder().setOptionalDelimiters("-> ", " <-").build(option);
@@ -118,7 +127,7 @@ class OptionFormatterTest {
 
         option = Option.builder().option("o").argName("other").get();
         underTest = OptionFormatter.from(option);
-        assertEquals("[-o]", underTest.toSyntaxOption(), "optional no arg arg failed");
+        assertEquals("[-o]", underTest.toSyntaxOption(), "optional option without an argument failed");
 
         option = Option.builder().longOpt("opt").hasArg().argName("other").get();
         underTest = OptionFormatter.from(option);
@@ -181,6 +190,43 @@ class OptionFormatterTest {
         formatter = builder.build(option);
         builder2 = new OptionFormatter.Builder(formatter);
         assertEquivalent(formatter, builder2.build(option));
+    }
+
+    @Test
+    void testCopyConstructorCustomSyntaxFunction() {
+        final Option option = Option.builder("o").hasArg().get();
+        final OptionFormatter original = OptionFormatter.builder().setOptArgSeparator("=").setSyntaxFormatFunction((o, required) -> "custom").build(option);
+        final OptionFormatter.Builder copy = new OptionFormatter.Builder(original);
+
+        assertEquals("custom", copy.build(option).toSyntaxOption());
+        assertEquals("[-o=<arg>]", copy.setSyntaxFormatFunction(null).build(option).toSyntaxOption());
+        assertEquals("custom", original.toSyntaxOption());
+    }
+
+    @ParameterizedTest
+    @MethodSource("copyConstructorSeparators")
+    void testCopyConstructorOptArgSeparator(final OptionFormatter.Builder builder, final String expected) {
+        final Option option = Option.builder("o").longOpt("opt").hasArg().get();
+        final OptionFormatter original = builder.build(option);
+        final OptionFormatter.Builder copy = new OptionFormatter.Builder(original);
+
+        assertEquals(expected, original.toSyntaxOption());
+        assertEquivalent(original, copy.build(option));
+        assertEquivalent(original, copy.setSyntaxFormatFunction(null).build(option));
+    }
+
+    @ParameterizedTest
+    @CsvSource({ ":, [-o:<arg>], --out:<file>", "'', [-o<arg>], --out<file>", ", [-o<arg>], --out<file>" })
+    void testCopyConstructorOverrideOptArgSeparator(final String separator, final String expectedShort, final String expectedLong) {
+        final Option shortOption = Option.builder("o").longOpt("opt").hasArg().get();
+        final Option longOption = Option.builder().longOpt("out").hasArg().argName("file").required().get();
+        final OptionFormatter original = OptionFormatter.builder().setOptArgSeparator("=").build(shortOption);
+        final OptionFormatter.Builder copy = new OptionFormatter.Builder(original).setOptArgSeparator(separator);
+
+        assertEquals(expectedShort, copy.build(shortOption).toSyntaxOption());
+        assertEquals(expectedLong, copy.build(longOption).toSyntaxOption());
+        assertEquals("[-v]", copy.build(Option.builder("v").get()).toSyntaxOption());
+        assertEquals("[-o=<arg>]", original.toSyntaxOption());
     }
 
     @Test
@@ -301,10 +347,10 @@ class OptionFormatterTest {
         assertEquals("-o and --opt", builder.build(option).getBothOpt());
 
         builder = OptionFormatter.builder().setOptSeparator("");
-        assertEquals("-o--opt", builder.build(option).getBothOpt(), "Empty string should return default");
+        assertEquals("-o--opt", builder.build(option).getBothOpt(), "An empty string should omit the separator");
 
         builder = OptionFormatter.builder().setOptSeparator(null);
-        assertEquals("-o--opt", builder.build(option).getBothOpt(), "null string should return default");
+        assertEquals("-o--opt", builder.build(option).getBothOpt(), "A null string should omit the separator");
     }
 
     @Test

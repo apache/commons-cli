@@ -54,7 +54,7 @@ public final class OptionFormatter {
         /** The separator between long and short options */
         private String optSeparator;
 
-        /** The separator between the opt and/or longOpt and the argument name */
+        /** The separator between the option name and the argument name. */
         private String optArgSeparator;
 
         /** The delimiters surrounding optional {@link Option} instances. */
@@ -78,9 +78,15 @@ public final class OptionFormatter {
         }
 
         /**
-         * Constructor that takes the arguments from the supplied {@link OptionFormatter}
+         * Constructs a builder with the formatting settings of the supplied {@link OptionFormatter}.
          *
-         * @param optionFormatter The option formatter to provide values for the builder.
+         * <p>
+         * You can override the copied settings before calling {@link #build(Option)} without changing the original formatter.
+         * </p>
+         *
+         * @param optionFormatter The formatter that supplies the initial settings.
+         * @see #setOptArgSeparator(String)
+         * @see #setSyntaxFormatFunction(BiFunction)
          */
         public Builder(final OptionFormatter optionFormatter) {
             optionalDelimiters = Arrays.copyOf(optionFormatter.optionalDelimiters, 2);
@@ -89,6 +95,7 @@ public final class OptionFormatter {
             optPrefix = optionFormatter.optPrefix;
             longOptPrefix = optionFormatter.longOptPrefix;
             optSeparator = optionFormatter.optSeparator;
+            optArgSeparator = optionFormatter.optArgSeparator;
             deprecatedFormatFunction = optionFormatter.deprecatedFormatFunction;
             syntaxFormatFunction = optionFormatter.syntaxFormatFunction;
         }
@@ -134,9 +141,9 @@ public final class OptionFormatter {
         }
 
         /**
-         * Specifies the function to construct the deprecated massage for the Option. Should include the description text if desired.
+         * Sets the function that formats the deprecation message for an option.
          *
-         * @param deprecatedFormatFunction The function to specify the deprecated message for the option.
+         * @param deprecatedFormatFunction The function to format the message, including the option description if desired.
          * @return {@code this} instance.
          */
         public Builder setDeprecatedFormatFunction(final Function<Option, String> deprecatedFormatFunction) {
@@ -156,11 +163,17 @@ public final class OptionFormatter {
         }
 
         /**
-         * Sets the separator displayed between a options and the argument name. Typically ' ' or '='.
+         * Sets the separator between the option name and the argument name in the default syntax format.
          *
-         * @param optArgSeparator The separator.
+         * <p>
+         * The default separator is a space ({@link OptionFormatter#DEFAULT_OPT_ARG_SEPARATOR}). For example, setting the separator to {@code "="}
+         * changes {@code [-o <arg>]} to {@code [-o=<arg>]}.
+         * </p>
+         *
+         * @param optArgSeparator The separator, or {@code null} or an empty string to omit it.
          * @return {@code this} instance.
-         * @since 1.3
+         * @since 1.10.0
+         * @see #setSyntaxFormatFunction(BiFunction)
          */
         public Builder setOptArgSeparator(final String optArgSeparator) {
             this.optArgSeparator = Util.defaultValue(optArgSeparator, "");
@@ -192,11 +205,11 @@ public final class OptionFormatter {
         }
 
         /**
-         * Sets the separator displayed between a long option and short options. Typically ',' or ' '.
+         * Sets the separator between the short and long option names in {@link OptionFormatter#getBothOpt()}.
          *
-         * @param optSeparator The separator.
+         * @param optSeparator The separator, or {@code null} or an empty string to omit it.
          * @return {@code this} instance.
-         * @since 1.3
+         * @since 1.10.0
          */
         public Builder setOptSeparator(final String optSeparator) {
             this.optSeparator = Util.defaultValue(optSeparator, "");
@@ -204,10 +217,17 @@ public final class OptionFormatter {
         }
 
         /**
-         * Specifies the function to convert an {@link OptionFormatter} into the syntax format for the option.
+         * Sets the function that formats an option in the usage syntax.
          *
-         * @param syntaxFormatFunction The function to convert an {@link OptionFormatter} into the syntax format for the option.
+         * <p>
+         * The function receives the formatter and a flag indicating whether to display the option as required.
+         * Passing {@code null} restores the default syntax function, which uses this builder's option argument separator.
+         * </p>
+         *
+         * @param syntaxFormatFunction The syntax function, or {@code null} to use the default.
          * @return {@code this} instance.
+         * @see #setOptArgSeparator(String)
+         * @see OptionFormatter#toSyntaxOption(boolean)
          */
         public Builder setSyntaxFormatFunction(final BiFunction<OptionFormatter, Boolean, String> syntaxFormatFunction) {
             this.syntaxFormatFunction = syntaxFormatFunction;
@@ -264,7 +284,7 @@ public final class OptionFormatter {
     };
 
     /**
-     * A function to display a deprecated option with the "[Deprecated]" prefix.
+     * A function that displays the option description without a deprecation notice.
      */
     public static final Function<Option, String> NO_DEPRECATED_FORMAT = o -> Util.defaultValue(o.getDescription(), "");
 
@@ -289,7 +309,7 @@ public final class OptionFormatter {
     public static final String DEFAULT_OPT_SEPARATOR = ", ";
 
     /**
-     * The default separator between the opt and/or longOpt and the argument name: {@value}.
+     * The default separator between the option name and the argument name is a space.
      */
     public static final String DEFAULT_OPT_ARG_SEPARATOR = " ";
 
@@ -303,10 +323,10 @@ public final class OptionFormatter {
     }
 
     /**
-     * Construct the {@link OptionFormatter} from an {@link Option} using the default {@link OptionFormatter.Builder}.
+     * Creates an {@link OptionFormatter} for the specified option using the default settings.
      *
      * @param option The option to format.
-     * @return An OptionFormatter for the specified @{code option}.
+     * @return An {@link OptionFormatter} for the specified {@code option}.
      */
     public static OptionFormatter from(final Option option) {
         return new Builder().build(option);
@@ -332,7 +352,7 @@ public final class OptionFormatter {
     /** The separator between the options. */
     private final String optSeparator;
 
-    /** the separator between the opt and/or longOpt and the argument name. */
+    /** The separator between the option name and the argument name. */
     private final String optArgSeparator;
 
     /** The delimiters for optional {@link Option}s. */
@@ -365,7 +385,7 @@ public final class OptionFormatter {
             final String argName = o.getArgName();
             buff.append(Util.defaultValue(o.getOpt(), o.getLongOpt()));
             if (!Util.isEmpty(argName)) {
-                buff.append(optArgSeparator).append(argName);
+                buff.append(o.optArgSeparator).append(argName);
             }
             final boolean requiredFlg = required == null ? o.isRequired() : required;
             return requiredFlg ? buff.toString() : o.toOptional(buff.toString());
@@ -386,9 +406,10 @@ public final class OptionFormatter {
     }
 
     /**
-     * Gets both options separated by the specified option separator. Correctly handles the case where one option is not specified.
+     * Gets the short and long option names with their prefixes.
      *
-     * @return The one or both of the short and/or long Opt with the associate prefixes.
+     * @return The available names, joined with the configured separator if both are present.
+     * @see Builder#setOptSeparator(String)
      */
     public String getBothOpt() {
         final String lOpt = getLongOpt();
@@ -397,32 +418,32 @@ public final class OptionFormatter {
         if (sb.length() > 0 && !Util.isEmpty(lOpt)) {
             sb.append(optSeparator);
         }
-        // sb will not be empty as Option requries at least one of opt or longOpt.
+        // An Option requires a short name, a long name, or both.
         return sb.append(getLongOpt()).toString();
     }
 
     /**
      * Gets the description for the option. This will include any deprecation notices if the deprecated format function has been set.
      *
-     * @return The Description from the option or an empty string is no description was provided and the option is not deprecated.
+     * @return The formatted description, or an empty string if the option has no description and is not deprecated.
      */
     public String getDescription() {
         return option.isDeprecated() ? deprecatedFormatFunction.apply(option) : Util.defaultValue(option.getDescription(), "");
     }
 
     /**
-     * Gets the long Opt from the @{link Option} with the associate prefix.
+     * Gets the long name of the {@link Option} with its prefix.
      *
-     * @return The long Opt from the @{link Option} with the associate prefix or an empty string.
+     * @return The prefixed long name, or an empty string if the option has no long name.
      */
     public String getLongOpt() {
         return Util.isEmpty(option.getLongOpt()) ? "" : longOptPrefix + option.getLongOpt();
     }
 
     /**
-     * Gets the Opt from the @{link Option} with the associate prefix.
+     * Gets the short name of the {@link Option} with its prefix.
      *
-     * @return The Opt from the @{link Option} with the associate prefix or an empty string.
+     * @return The prefixed short name, or an empty string if the option has no short name.
      */
     public String getOpt() {
         return Util.isEmpty(option.getOpt()) ? "" : optPrefix + option.getOpt();
@@ -431,7 +452,7 @@ public final class OptionFormatter {
     /**
      * Gets the "since" value from the Option.
      *
-     * @return The since valeu from the option or "--" if no since value was set.
+     * @return The "since" value of the option, or {@code "--"} if the value is {@code null} or empty.
      */
     public String getSince() {
         return Util.defaultValue(option.getSince(), DEFAULT_LONG_OPT_PREFIX);
@@ -450,7 +471,7 @@ public final class OptionFormatter {
      * Wraps the provided text in the optional delimiters.
      *
      * @param text The text to wrap.
-     * @return The text wrapped in the optional delimiters or an eppty string of the text is null or an empty string.
+     * @return The text wrapped in the optional delimiters, or an empty string if the text is {@code null} or empty.
      */
     public String toOptional(final String text) {
         if (Util.isEmpty(text)) {
@@ -460,19 +481,24 @@ public final class OptionFormatter {
     }
 
     /**
-     * Gets the syntax format for this option.
+     * Formats this option for the usage syntax using its {@link #isRequired() required flag}.
      *
-     * @return The syntax format for this option as specified by the syntaxFormatFunction.
+     * @return The formatted option.
+     * @see #toSyntaxOption(boolean)
+     * @see Builder#setSyntaxFormatFunction(BiFunction)
+     * @see Builder#setOptArgSeparator(String)
      */
     public String toSyntaxOption() {
         return toSyntaxOption(isRequired());
     }
 
     /**
-     * Gets the syntax format for this option.
+     * Formats this option for the usage syntax using the supplied required flag.
      *
-     * @param isRequired if {@code true} the options is printed as a required option, otherwise it is optional.
-     * @return The syntax format for this option as specified by the syntaxFormatFunction.
+     * @param isRequired {@code true} to display the option as required, {@code false} to display it as optional.
+     * @return The formatted option.
+     * @see Builder#setSyntaxFormatFunction(BiFunction)
+     * @see Builder#setOptArgSeparator(String)
      */
     public String toSyntaxOption(final boolean isRequired) {
         return syntaxFormatFunction.apply(this, isRequired);
