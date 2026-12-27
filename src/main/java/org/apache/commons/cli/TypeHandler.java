@@ -250,17 +250,14 @@ public class TypeHandler {
         map.put(Short.class, Short::parseShort);
         map.put(Byte.class, Byte::parseByte);
         map.put(Character.class, s -> {
-            if (s.startsWith("\\u")) {
-                final int codePoint = Integer.parseInt(s.substring(2), HEX_RADIX);
-                if (!Character.isBmpCodePoint(codePoint)) {
-                    throw new IllegalArgumentException("Code point U+" + Integer.toHexString(codePoint) + " does not fit in a char");
-                }
-                if (Character.isSurrogate((char) codePoint)) {
-                    throw new IllegalArgumentException("Code point U+" + Integer.toHexString(codePoint) + " is a UTF-16 surrogate");
-                }
-                return (char) codePoint;
+            final int codePoint = s.startsWith("\\u") ? Integer.parseInt(s.substring(2), HEX_RADIX) : s.codePointAt(0);
+            if (!Character.isBmpCodePoint(codePoint)) {
+                throw new IllegalArgumentException("Code point U+" + Integer.toHexString(codePoint) + " does not fit in a char");
             }
-            return s.charAt(0);
+            if (Character.isSurrogate((char) codePoint)) {
+                throw new IllegalArgumentException("Code point U+" + Integer.toHexString(codePoint) + " is a UTF-16 surrogate");
+            }
+            return (char) codePoint;
         });
         map.put(Double.class, Double::parseDouble);
         map.put(Float.class, Float::parseFloat);

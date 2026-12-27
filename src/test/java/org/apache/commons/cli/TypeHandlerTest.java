@@ -47,6 +47,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junitpioneer.jupiter.DefaultLocale;
 
 class TypeHandlerTest {
@@ -133,6 +134,7 @@ class TypeHandlerTest {
         list.add(Arguments.of("just-a-string", Character.class, 'j'));
         list.add(Arguments.of("5", Character.class, '5'));
         list.add(Arguments.of("5.5", Character.class, '5'));
+        list.add(Arguments.of("\u0124" + new String(Character.toChars(0x1F600)), Character.class, '\u0124'));
         list.add(Arguments.of("\\u0124", Character.class, Character.toChars(0x0124)[0]));
         list.add(Arguments.of("\\u1F600", Character.class, ParseException.class));
         list.add(Arguments.of("\\uD800", Character.class, ParseException.class));
@@ -232,6 +234,16 @@ class TypeHandlerTest {
             assertEquals(expected, TypeHandler.createValue(str, type));
             assertEquals(expected, TypeHandler.createValue(str, objectApiTest));
         }
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = { Character.MIN_SURROGATE, Character.MAX_SURROGATE, Character.MIN_SUPPLEMENTARY_CODE_POINT, 0x1F600, Character.MAX_CODE_POINT })
+    void testCreateValueCharacterRejectsSupplementaryCodePointsAndSurrogates(final int codePoint) {
+        final String literal = new String(Character.toChars(codePoint));
+        final String escaped = "\\u" + Integer.toHexString(codePoint);
+        final ParseException literalFailure = assertThrows(ParseException.class, () -> TypeHandler.createValue(literal, Character.class));
+        final ParseException escapedFailure = assertThrows(ParseException.class, () -> TypeHandler.createValue(escaped, Character.class));
+        assertEquals(escapedFailure.getMessage(), literalFailure.getMessage());
     }
 
     @Test

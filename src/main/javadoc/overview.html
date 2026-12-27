@@ -563,7 +563,8 @@ public static void main(String[] args) {
           <li>Integer.class - The string value is a valid argument to <code>Integer.parseInt()</code>.</li>
           <li>Short.class - The string value is a valid argument to <code>Short.parseShort()</code>.</li>
           <li>Byte.class - The string value is a valid argument to <code>Byte.parseByte()</code>.</li>
-          <li>Character.class - The string value is either a UTF-8 encoding for a character (e.g. "\\u0124") or the first character from the String."</li>
+          <li>Character.class - The converter reads a hexadecimal escape such as <code>\u0124</code> or the first Unicode code point of a literal string.
+              It rejects supplementary code points and UTF-16 surrogates.</li>
           <li>Double.class - The string value is a valid argument to <code>Double.parseDouble()</code>.</li>
           <li>Float.class - The string value is a valid argument to <code>Float.parseFloat()</code>.</li>
           <li>BigInteger.class - The string value is a valid argument to <code>new BigInteger(s)</code>.</li>

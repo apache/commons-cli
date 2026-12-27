@@ -65,6 +65,7 @@
         The parser chooses the longest matching option that accepts a value and checks for missing arguments.
         This can change the meaning of combined short options. For example, suppose --ab takes a value and -a, -b, and -x are flags.
         Previously, -abx selected all three flags. It now means --ab=x even with partial matching disabled. Use -a -b -x to select all three flags.</action>
+      <action type="fix" dev="ggregory" due-to="Gary Gregory">Reject leading supplementary code points and unpaired UTF-16 surrogates when TypeHandler converts a literal string to Character.</action>
       <!-- ADD -->
       <action type="fix" dev="ggregory" due-to="Elric, Gary Gregory">Add AbstractHelpFormatter.printHelp(String, Options).</action>
       <!-- UPDATE -->
