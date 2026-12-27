@@ -42,6 +42,11 @@ import org.apache.commons.cli.help.OptionFormatter;
  * A partial match for a longer option name leaves the property interpretation unchanged.
  * </p>
  *
+ * <p>
+ * If the values before the first equals sign already fill a short option's argument limit, the last value includes the equals sign and the remaining text.
+ * For example, if {@code -p} takes two comma-separated values, {@code -pone,two=three} supplies {@code one} and {@code two=three}.
+ * </p>
+ *
  * @since 1.3
  */
 public class DefaultParser implements CommandLineParser {
@@ -218,6 +223,30 @@ public class DefaultParser implements CommandLineParser {
      */
     public static Builder builder() {
         return new Builder();
+    }
+
+    /**
+     * Tests whether splitting the property key at value separators leaves room for the value after the equals sign.
+     *
+     * @param option The option receiving the property.
+     * @param key The text between the short option name and the equals sign.
+     * @return Whether the key and value fit as separate arguments.
+     */
+    private static boolean canSplitProperty(final Option option, final String key) {
+        if (option.getArgs() == Option.UNLIMITED_VALUES) {
+            return true;
+        }
+        // The key takes one argument plus one for each separator it contains.
+        int remaining = option.getArgs() - option.getValuesList().size() - 1;
+        if (option.hasValueSeparator() && option.getValueSeparator() != Char.EQUAL) {
+            final char separator = option.getValueSeparator();
+            for (int i = 0; remaining > 0 && i < key.length(); i++) {
+                if (key.charAt(i) == separator) {
+                    remaining--;
+                }
+            }
+        }
+        return remaining > 0;
     }
 
     static int indexOfEqual(final String token) {
@@ -589,16 +618,22 @@ public class DefaultParser implements CommandLineParser {
             final boolean propertyCandidate = opt.length() > 1 && isJavaProperty(opt);
             if (opt.length() == 1 || propertyCandidate) {
                 // An exact option name takes precedence over splitting off a property key.
-                final Option option = options.getOption(opt);
-                if (option != null && option.acceptsArg()) {
-                    handleOption(option);
-                } else if (option == null && propertyCandidate) {
-                    // Preserve quotes around the property key in -Dkey=value.
-                    handleOption(options.getOption(opt.substring(0, 1)));
-                    currentOption.processValue(opt.substring(1));
-                } else {
+                final Option exact = options.getOption(opt);
+                final Option option = exact == null && propertyCandidate ? options.getOption(opt.substring(0, 1)) : exact;
+                if (option == null || !option.acceptsArg()) {
                     handleUnknownToken(hyphenToken);
                     return;
+                }
+                handleOption(option);
+                if (exact == null) {
+                    final String key = opt.substring(1);
+                    if (!canSplitProperty(currentOption, key)) {
+                        // The equals sign and the rest of the token belong to the last value.
+                        handleAttachedValue(token.substring(1));
+                        return;
+                    }
+                    // Preserve quotes around the property key in -Dkey=value.
+                    currentOption.processValue(key);
                 }
                 handleAttachedValue(token.substring(pos + 1));
             } else {

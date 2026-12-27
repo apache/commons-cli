@@ -80,6 +80,8 @@
         For example, if -p requires two arguments, -pone two now supplies both values. Using -pone alone throws MissingArgumentException.</action>
       <action type="fix" dev="ggregory" due-to="Gary Gregory">Make DefaultParser reject property defaults that supply too few option arguments.
         For example, if --pair takes two comma-separated values, pair=one now throws MissingArgumentException. Use pair=one,two to supply both values.</action>
+      <action type="fix" dev="ggregory" due-to="Gary Gregory">Fix IllegalArgumentException in DefaultParser when a value separator precedes an equals sign
+        in an attached short option argument. If -p takes two comma-separated values, -pone,two=three now supplies "one" and "two=three".</action>
       <!-- ADD -->
       <action type="fix" dev="ggregory" due-to="Elric, Gary Gregory">Add AbstractHelpFormatter.printHelp(String, Options).</action>
       <!-- UPDATE -->

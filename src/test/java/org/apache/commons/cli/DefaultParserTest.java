@@ -1028,6 +1028,58 @@ class DefaultParserTest extends AbstractParserTestCase {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = { "two=three", "two=three=four", "two,three=four", "two=", "=three" })
+    void testShortOptionKeepsEqualsInLastValue(final String lastValue) throws ParseException {
+        final Option pair = Option.builder("p").numberOfArgs(2).valueSeparator(',').get();
+        options.addOption(pair);
+        final String value = "one," + lastValue;
+        final CommandLine line = parser.parse(options, new String[] { "-p" + value, "tail" });
+
+        assertArrayEquals(new String[] { "one", lastValue }, line.getOptionValues(pair));
+        assertArrayEquals(new String[] { "tail" }, line.getArgs());
+        assertArrayEquals(parser.parse(options, new String[] { "-p", value }).getOptionValues(pair), line.getOptionValues(pair));
+    }
+
+    @Test
+    void testShortOptionKeepsEqualsInQuotedValue() throws ParseException {
+        options.addOption(Option.builder("p").numberOfArgs(2).valueSeparator(',').get());
+        final DefaultParser defaultParser = DefaultParser.builder().setStripLeadingAndTrailingQuotes(true).get();
+        final CommandLine line = defaultParser.parse(options, new String[] { "-p\"one,two=three\"" });
+        assertArrayEquals(new String[] { "one", "two=three" }, line.getOptionValues("p"));
+    }
+
+    @Test
+    void testShortOptionKeepsEqualsWithPresetValue() throws ParseException {
+        final Option triple = Option.builder("t").numberOfArgs(3).valueSeparator(':').get();
+        triple.getValuesList().add("preset");
+        options.addOption(triple);
+        final CommandLine line = parser.parse(options, new String[] { "-tone:two=three" });
+
+        assertArrayEquals(new String[] { "preset", "one", "two=three" }, line.getOptionValues(triple));
+        assertArrayEquals(new String[] { "preset" }, triple.getValues());
+    }
+
+    @Test
+    void testShortOptionRejectsAttachedPropertyWhenFull() {
+        final Option pair = Option.builder("p").numberOfArgs(2).valueSeparator(',').get();
+        pair.getValuesList().add("first");
+        pair.getValuesList().add("second");
+        options.addOption(pair);
+        final String token = "-pone,two=three";
+        final UnrecognizedOptionException ex = assertThrows(UnrecognizedOptionException.class, () -> parser.parse(options, new String[] { token }));
+        assertEquals(token, ex.getOption());
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = { 3, Option.UNLIMITED_VALUES })
+    void testShortOptionSplitsAtEqualsWhenAnotherValueFits(final int count) throws ParseException {
+        options.addOption(Option.builder("t").numberOfArgs(count).valueSeparator(',').get());
+        final CommandLine line = parser.parse(options, new String[] { "-tone,two=three", "tail" });
+        assertArrayEquals(new String[] { "one", "two", "three" }, line.getOptionValues("t"));
+        assertArrayEquals(new String[] { "tail" }, line.getArgs());
+    }
+
+    @ParameterizedTest
     @MethodSource("quoteHandlingWithEquals")
     void testShortOptionWithEqualsQuoteHandling(final Boolean strip, final String value, final String expected) throws ParseException {
         final DefaultParser defaultParser = DefaultParser.builder().setStripLeadingAndTrailingQuotes(strip).get();
