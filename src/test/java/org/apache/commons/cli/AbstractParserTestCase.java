@@ -773,6 +773,22 @@ public abstract class AbstractParserTestCase {
     }
 
     @Test
+    void testSingleDashAsOptionValueWithStopAtNonOption() throws ParseException {
+        final CommandLine cl = parser.parse(options, new String[] { "-b", "-", "-a" }, true);
+        assertEquals("-", cl.getOptionValue("b"));
+        assertTrue(cl.hasOption("a"));
+        assertTrue(cl.getArgList().isEmpty());
+    }
+
+    @Test
+    void testSingleDashStopAtNonOption() throws ParseException {
+        final CommandLine cl = parser.parse(options, new String[] { "-a", "-", "-c", "foo" }, true);
+        assertTrue(cl.hasOption("a"));
+        assertFalse(cl.hasOption("c"));
+        assertEquals(Arrays.asList("-", "-c", "foo"), cl.getArgList());
+    }
+
+    @Test
     void testStopAtExpectedArg() throws Exception {
         final String[] args = { "-b", "foo" };
         final CommandLine cl = parser.parse(options, args, true);

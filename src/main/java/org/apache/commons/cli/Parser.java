@@ -107,11 +107,16 @@ public abstract class Parser implements CommandLineParser {
     /**
      * Parses the specified {@code arguments} based on the specified {@link Options}.
      *
+     * <p>
+     * A standalone {@code -} is a non-option argument. The end-of-options marker {@code --} stops option parsing. An option that takes an argument can
+     * consume either token as its value instead. The parser omits {@code --} from the argument list even when it occurs after option parsing has stopped.
+     * </p>
+     *
      * @param options The {@code Options}.
      * @param arguments The {@code arguments}.
-     * @param stopAtNonOption if {@code true} an unrecognized argument stops the parsing and the remaining arguments
-     *        are added to the {@link CommandLine}s args list. If {@code false} an unrecognized argument triggers a
-     *        ParseException.
+     * @param stopAtNonOption If {@code true}, stop parsing options at the first non-option argument or unrecognized option. Add that token and the remaining
+     *        {@link #flatten(Options, String[], boolean) flattened tokens} to the {@link CommandLine#getArgList() argument list}, omitting {@code --}.
+     *        If {@code false}, continue parsing options after non-option arguments and throw an {@link UnrecognizedOptionException} for an unrecognized option.
      * @return The {@code CommandLine}.
      * @throws ParseException if an error occurs when parsing the arguments.
      */
@@ -137,13 +142,18 @@ public abstract class Parser implements CommandLineParser {
     /**
      * Parses the arguments according to the specified options and properties.
      *
+     * <p>
+     * A standalone {@code -} is a non-option argument. The end-of-options marker {@code --} stops option parsing. An option that takes an argument can
+     * consume either token as its value instead. The parser omits {@code --} from the argument list even when it occurs after option parsing has stopped.
+     * </p>
+     *
      * @param options The specified Options.
      * @param arguments The command line arguments.
      * @param properties command line option name-value pairs.
-     * @param stopAtNonOption if {@code true} an unrecognized argument stops the parsing and the remaining arguments
-     *        are added to the {@link CommandLine}s args list. If {@code false} an unrecognized argument triggers a
-     *        ParseException.
-     * @return The list of atomic option and value tokens.
+     * @param stopAtNonOption If {@code true}, stop parsing options at the first non-option argument or unrecognized option. Add that token and the remaining
+     *        {@link #flatten(Options, String[], boolean) flattened tokens} to the {@link CommandLine#getArgList() argument list}, omitting {@code --}.
+     *        If {@code false}, continue parsing options after non-option arguments and throw an {@link UnrecognizedOptionException} for an unrecognized option.
+     * @return The {@code CommandLine}.
      * @throws ParseException if there are any problems encountered while parsing the command line tokens.
      * @since 1.1
      */
@@ -170,10 +180,9 @@ public abstract class Parser implements CommandLineParser {
                     eatTheRest = true;
                 } else if (OptionFormatter.DEFAULT_OPT_PREFIX.equals(token)) {
                     // the value is a single dash
+                    cmd.addArg(token);
                     if (stopAtNonOption) {
                         eatTheRest = true;
-                    } else {
-                        cmd.addArg(token);
                     }
                 } else if (token.startsWith(OptionFormatter.DEFAULT_OPT_PREFIX)) {
                     // the value is an option

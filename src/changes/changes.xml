@@ -50,6 +50,7 @@
       <action type="fix" dev="ggregory" due-to="Naveed Khan, Gary Gregory">Fix NegativeArraySizeException when HelpFormatter displays the Since column with short option names or no options (#443).</action>
       <action type="fix" dev="ggregory" due-to="Gary Gregory">Prevent NullPointerException in DefaultParser when an option has an optional argument and an explicit argument count of zero.</action>
       <action type="fix" dev="ggregory" due-to="SonicHedghog, Gary Gregory">Fix NullPointerException in TextHelpAppendable.appendTable() when passed a null table definition (#455).</action>
+      <action type="fix" dev="ggregory" issue="CLI-356" due-to="Sergi Parpal, hutiefang76, Gary Gregory">Preserve a standalone dash in the argument list when stopAtNonOption is enabled in the legacy parsers (#459).</action>
       <!-- ADD -->
       <action type="fix" dev="ggregory" due-to="Elric, Gary Gregory">Add AbstractHelpFormatter.printHelp(String, Options).</action>
       <!-- UPDATE -->
