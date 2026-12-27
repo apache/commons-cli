@@ -21,12 +21,14 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -34,6 +36,7 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @SuppressWarnings("deprecation") // tests some deprecated classes
 class OptionsTest {
@@ -93,6 +96,72 @@ class OptionsTest {
         assertTrue(expectOpt.size() == underTest.getOptions().size() && expectOpt.containsAll(underTest.getOptions()));
     }
 
+    @ParameterizedTest
+    @CsvSource({ "c, input", "input, config", ", input" })
+    void testAddOptionGroupAllowsDistinctKeys(final String shortName, final String longName) {
+        final Option existing = new Option("i", "input", false, "Input");
+        final Options options = new Options().addOption(existing);
+        final Option member = new Option(shortName, longName, false, "Config");
+        final OptionGroup group = new OptionGroup().addOption(member);
+
+        options.addOptionGroup(group);
+
+        assertSame(existing, options.getOption("i"));
+        assertSame(member, options.getOption(member.getKey()));
+        assertSame(group, options.getOptionGroup(member));
+    }
+
+    @ParameterizedTest
+    @CsvSource(value = { "f, file, f, file", "f, file, f, config", "f, null, f, null", "null, file, null, file", "f, file, null, f", "null, f, f, file" },
+            nullValues = "null")
+    void testAddOptionGroupRejectsDuplicateKey(final String shortName, final String longName, final String groupShortName, final String groupLongName) {
+        final Option existing = new Option(shortName, longName, true, "Input file");
+        existing.setRequired(true);
+        final Options options = new Options().addOption(existing);
+        final OptionGroup group = new OptionGroup().addOption(new Option(groupShortName, groupLongName, true, "Config file"));
+
+        final IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> options.addOptionGroup(group));
+
+        final String key = existing.getKey();
+        assertEquals("Duplicate key: " + key, exception.getMessage());
+        assertSame(existing, options.getOption(key));
+        assertTrue(existing.isRequired());
+        assertEquals(Collections.singletonList(key), options.getRequiredOptions());
+        assertThrows(MissingOptionException.class, () -> new DefaultParser().parse(options, new String[0]));
+    }
+
+    @Test
+    void testAddOptionGroupRejectsDuplicateKeyAfterRename() {
+        final Option first = Option.builder().longOpt("file").required().get();
+        final Option second = Option.builder().longOpt("config").get();
+        final OptionGroup group = new OptionGroup().addOption(first).addOption(second);
+        second.setLongOpt("file");
+        final Options options = new Options();
+
+        assertThrows(IllegalArgumentException.class, () -> options.addOptionGroup(group));
+        assertTrue(first.isRequired());
+        assertTrue(options.getOptions().isEmpty());
+        assertTrue(options.getOptionGroups().isEmpty());
+    }
+
+    @Test
+    void testAddOptionGroupRejectsDuplicateKeyBeforeChangingState() {
+        final Option existing = new Option("f", "file", false, "Input file");
+        final Options options = new Options().addOption(existing);
+        final Option first = Option.builder("x").required().get();
+        final OptionGroup group = new OptionGroup().addOption(first).addOption(new Option("f", "config", false, "Config file"));
+        group.setRequired(true);
+
+        assertThrows(IllegalArgumentException.class, () -> options.addOptionGroup(group));
+
+        assertTrue(first.isRequired());
+        assertFalse(options.hasOption("x"));
+        assertFalse(options.hasOption("config"));
+        assertSame(existing, options.getOption("f"));
+        assertTrue(options.getOptionGroups().isEmpty());
+        assertTrue(options.getRequiredOptions().isEmpty());
+    }
+
     @Test
     void testAddOptions() {
         final Options options = new Options();
@@ -127,6 +196,72 @@ class OptionsTest {
         options.addOption(Option.builder("y").get());
 
         assertThrows(IllegalArgumentException.class, () -> options.addOptions(options));
+    }
+
+    @Test
+    void testAddOptionsCopiesGroupWithSharedLongName() {
+        final Option input = new Option("i", "input", false, "Input");
+        final Option config = new Option("c", "input", false, "Config");
+        final OptionGroup group = new OptionGroup().addOption(input).addOption(config);
+        group.setRequired(true);
+        final Options source = new Options().addOptionGroup(group);
+        final Options copy = new Options().addOptions(source);
+
+        assertSame(group, copy.getOptionGroup(input));
+        assertSame(group, copy.getOptionGroup(config));
+        final DefaultParser parser = new DefaultParser();
+        assertThrows(MissingOptionException.class, () -> parser.parse(copy, new String[0]));
+        assertThrows(AlreadySelectedException.class, () -> parser.parse(copy, new String[] { "-i", "-c" }));
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = { true, false })
+    void testAddOptionsRejectsConflictingLateGroupMember(final boolean conflictInTarget) {
+        final OptionGroup first = new OptionGroup().addOption(new Option("a", "First"));
+        final OptionGroup second = new OptionGroup().addOption(new Option("b", "Second"));
+        final Options source = new Options().addOptionGroup(first).addOptionGroup(second);
+        final Options target = new Options();
+        final Option existing = new Option("f", "Original");
+        if (conflictInTarget) {
+            target.addOption(existing);
+        } else {
+            second.addOption(existing);
+        }
+        first.addOption(new Option("f", "Replacement"));
+
+        assertThrows(IllegalArgumentException.class, () -> target.addOptions(source));
+        assertFalse(target.hasOption("a"));
+        assertFalse(target.hasOption("b"));
+        assertSame(conflictInTarget ? existing : null, target.getOption("f"));
+        assertTrue(target.getOptionGroups().isEmpty());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = { true, false })
+    void testAddOptionsRejectsReplacedGroupMemberBeforeCopying(final boolean replaceInGroup) {
+        final OptionGroup group = new OptionGroup().addOption(new Option("f", "Original")).addOption(new Option("x", "Other"));
+        group.setRequired(true);
+        final Options source = new Options().addOptionGroup(group);
+        final Option replacement = new Option("f", "Replacement");
+        if (replaceInGroup) {
+            group.addOption(replacement);
+        } else {
+            source.addOption(replacement);
+        }
+        final Options target = new Options();
+
+        assertThrows(IllegalArgumentException.class, () -> target.addOptions(source));
+        assertTrue(target.getOptions().isEmpty());
+        assertTrue(target.getOptionGroups().isEmpty());
+        assertTrue(target.getRequiredOptions().isEmpty());
+    }
+
+    @Test
+    void testAddOptionsWithoutGroups() {
+        final Option option = Option.builder("f").longOpt("file").required().get();
+        final Options copy = new Options().addOptions(new Options().addOption(option));
+        assertSame(option, copy.getOption("file"));
+        assertEquals(Collections.singletonList("f"), copy.getRequiredOptions());
     }
 
     @Test
@@ -299,10 +434,11 @@ class OptionsTest {
         assertEquals(shortName || longName, options.hasOption(name));
     }
 
-    @Test
-    void testRequiredOptionInGroupShouldNotBeInRequiredList() {
-        final String key = "a";
-        final Option option = new Option(key, "along", false, "Option A");
+    @ParameterizedTest
+    @CsvSource({ "a, along", "a,", ", along" })
+    void testRequiredOptionInGroupShouldNotBeInRequiredList(final String shortName, final String longName) {
+        final Option option = new Option(shortName, longName, false, "Option A");
+        final String key = option.getKey();
         option.setRequired(true);
         final Options options = new Options();
         options.addOption(option);
@@ -310,6 +446,8 @@ class OptionsTest {
         final OptionGroup optionGroup = new OptionGroup();
         optionGroup.addOption(option);
         options.addOptionGroup(optionGroup);
+        assertSame(option, options.getOption(key));
+        assertSame(optionGroup, options.getOptionGroup(option));
         assertFalse(options.getOption(key).isRequired());
         assertFalse(options.getRequiredOptions().contains(key), "Option in group shouldn't be in required options list.");
     }

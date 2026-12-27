@@ -21,6 +21,7 @@ import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -43,6 +44,20 @@ public class Options implements Serializable {
 
     /** The serial version UID. */
     private static final long serialVersionUID = 1L;
+
+    /**
+     * Checks that an option key identifies only one instance.
+     *
+     * @param option The option to register.
+     * @param existing The option already registered under the same key, or {@code null}.
+     * @throws IllegalArgumentException if the key identifies a different instance.
+     */
+    private static void checkDuplicateKey(final Option option, final Option existing) {
+        // Only the same instance may be registered again. Option.equals() compares only names and ignores settings such as the required flag.
+        if (existing != null && existing != option) {
+            throw new IllegalArgumentException("Duplicate key: " + option.getKey());
+        }
+    }
 
     /** Maps each option's {@link Option#getKey() key} to the option. */
     private final Map<String, Option> shortOpts = new LinkedHashMap<>();
@@ -142,22 +157,27 @@ public class Options implements Serializable {
 
     /**
      * Adds the specified option group.
+     *
      * <p>
-     * An Option cannot be required if it is in an {@link OptionGroup}, either the group is required or nothing is required. This means that {@link Option} in
-     * the given group are set to optional.
+     * An option's {@link Option#getKey() key} is its short name, or its long name if it has no short name. The group may include an already registered
+     * {@link Option} instance. This method checks the keys before modifying this collection or any group member.
      * </p>
      *
-     * @param optionGroup The OptionGroup that is to be added.
+     * <p>
+     * Adding the group makes each member individually optional. If the group is required, the parser requires one of its members.
+     * </p>
+     *
+     * @param optionGroup The option group to add.
      * @return The resulting Options instance.
+     * @throws IllegalArgumentException if a group member shares its key with a different {@link Option} instance in the group or in this collection.
      */
     public Options addOptionGroup(final OptionGroup optionGroup) {
+        final Collection<Option> groupOptions = optionGroup.getOptions();
+        checkGroupKeys(groupOptions, new HashMap<>());
         if (optionGroup.isRequired()) {
             requiredOpts.add(optionGroup);
         }
-        optionGroup.getOptions().forEach(option -> {
-            // an Option cannot be required if it is in an
-            // OptionGroup, either the group is required or
-            // nothing is required
+        groupOptions.forEach(option -> {
             option.setRequired(false);
             final String key = option.getKey();
             requiredOpts.remove(key);
@@ -168,21 +188,35 @@ public class Options implements Serializable {
     }
 
     /**
-     * Adds options to this option.  If any Option in {@code options} already exists
-     * in this Options an IllegalArgumentException is thrown.
+     * Adds the options and option groups from the specified collection.
+     *
+     * <p>
+     * Before copying any options, this method checks that each incoming group member's {@link Option#getKey() key} identifies a single {@link Option}
+     * instance across both collections and all incoming groups. It then adds the options one at a time, rejecting keys that match an existing short or
+     * long name.
+     * </p>
      *
      * @param options The options to add.
      * @return The resulting Options instance.
+     * @throws IllegalArgumentException if an incoming option key already names an option in this collection or a group member's key identifies a different
+     *         {@link Option} instance.
      * @since 1.7.0
      */
     public Options addOptions(final Options options) {
-        options.getOptions().forEach(opt -> {
+        final Collection<Option> incoming = options.getOptions();
+        final Collection<OptionGroup> groups = options.getOptionGroups();
+        if (!groups.isEmpty()) {
+            final Map<String, Option> members = new HashMap<>();
+            groups.forEach(group -> checkGroupKeys(group.getOptions(), members));
+            incoming.forEach(option -> checkDuplicateKey(option, members.get(option.getKey())));
+        }
+        incoming.forEach(opt -> {
             if (hasOption(opt.getKey())) {
                 throw new IllegalArgumentException("Duplicate key: " + opt.getKey());
             }
             addOption(opt);
         });
-        options.getOptionGroups().forEach(this::addOptionGroup);
+        groups.forEach(this::addOptionGroup);
         return this;
     }
 
@@ -212,6 +246,21 @@ public class Options implements Serializable {
         option.setRequired(true);
         addOption(option);
         return this;
+    }
+
+    /**
+     * Checks group members against registered options and other incoming members. A long-only option's key can change after it joins a group.
+     *
+     * @param groupOptions The members of the group to check.
+     * @param members The incoming group members indexed by key, updated as each member is checked.
+     * @throws IllegalArgumentException if a key identifies different option instances.
+     */
+    private void checkGroupKeys(final Collection<Option> groupOptions, final Map<String, Option> members) {
+        for (final Option member : groupOptions) {
+            final String key = member.getKey();
+            checkDuplicateKey(member, shortOpts.get(key));
+            checkDuplicateKey(member, members.putIfAbsent(key, member));
+        }
     }
 
     /**
