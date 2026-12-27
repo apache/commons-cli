@@ -574,10 +574,9 @@ public class DefaultParser implements CommandLineParser {
                     handleOption(options.getMatchedLongOption(opt, Collections.emptyList()));
                     handleAttachedValue(token.substring(opt.length()));
                 } else if (isJavaProperty(token)) {
-                    // -SV1 (-Dflag)
+                    // A short option with an attached value, such as -pone or -Dverbose.
                     handleOption(options.getOption(token.substring(0, 1)));
-                    currentOption.processValue(stripLeadingAndTrailingQuotesDefaultOff(token.substring(1)));
-                    currentOption = null;
+                    handleAttachedValue(token.substring(1));
                 } else {
                     // -S1S2S3 or -S1S2V
                     handleConcatenatedOptions(hyphenToken);

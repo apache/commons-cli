@@ -396,8 +396,8 @@ class DefaultParserTest extends AbstractParserTestCase {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = { "--pair=one", "-pair=one", "-x=one" })
-    void testFixedArgumentCountWithEquals(final String token) throws ParseException {
+    @ValueSource(strings = { "--pair=one", "-pair=one", "-x=one", "-xone" })
+    void testFixedArgumentCountWithAttachedValue(final String token) throws ParseException {
         final Option pair = Option.builder("x").longOpt("pair").numberOfArgs(2).get();
         options.addOption(pair);
         final CommandLine line = parser.parse(options, new String[] { token, "two", "tail" });
@@ -406,8 +406,8 @@ class DefaultParserTest extends AbstractParserTestCase {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = { "--pair=one", "-pair=one", "-x=one" })
-    void testFixedArgumentCountWithEqualsMissingValue(final String token) {
+    @ValueSource(strings = { "--pair=one", "-pair=one", "-x=one", "-xone" })
+    void testFixedArgumentCountWithAttachedValueMissingArgument(final String token) {
         final Option pair = Option.builder("x").longOpt("pair").numberOfArgs(2).get();
         options.addOption(pair);
         final MissingArgumentException ex = assertThrows(MissingArgumentException.class, () -> parser.parse(options, new String[] { token }));
@@ -417,8 +417,8 @@ class DefaultParserTest extends AbstractParserTestCase {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = { "--triple=one,two", "-tone=two" })
-    void testFixedArgumentCountWithEqualsMultipleValues(final String token) throws ParseException {
+    @ValueSource(strings = { "--triple=one,two", "-tone=two", "-tone,two" })
+    void testFixedArgumentCountWithMultipleAttachedValues(final String token) throws ParseException {
         final Option triple = Option.builder("t").longOpt("triple").numberOfArgs(3).valueSeparator(',').get();
         options.addOption(triple);
         final CommandLine line = parser.parse(options, new String[] { token, "three", "tail" });
@@ -436,6 +436,14 @@ class DefaultParserTest extends AbstractParserTestCase {
 
         assertArrayEquals(new String[] { "key", "value" }, line.getOptionValues("D"));
         assertEquals("us", line.getOptionValue("k"));
+    }
+
+    @Test
+    void testJavaPropertyWithAttachedKeyOnly() throws ParseException {
+        options.addOption(Option.builder("D").numberOfArgs(2).valueSeparator('=').get());
+        final CommandLine line = parser.parse(options, new String[] { "-Dverbose", "tail" });
+        assertEquals("true", line.getOptionProperties("D").getProperty("verbose"));
+        assertArrayEquals(new String[] { "tail" }, line.getArgs());
     }
 
     @ParameterizedTest
@@ -714,12 +722,14 @@ class DefaultParserTest extends AbstractParserTestCase {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = { "-o=one", "--list=one", "-D=one" })
-    void testOptionWithEqualsLeavesPositionalArgument(final String token) throws ParseException {
+    @CsvSource({ "-o=one, o", "-oone, o", "--list=one, list", "-uone, u", "-D=one, D" })
+    void testOptionWithAttachedValueLeavesPositionalArgument(final String token, final String key) throws ParseException {
         options.addOption(Option.builder("o").numberOfArgs(2).optionalArg(true).get());
         options.addOption(Option.builder().longOpt("list").hasArgs().get());
+        options.addOption(Option.builder("u").hasArgs().get());
         options.addOption(Option.builder("D").numberOfArgs(2).valueSeparator('=').get());
         final CommandLine line = parser.parse(options, new String[] { token, "tail" });
+        assertArrayEquals(new String[] { "one" }, line.getOptionValues(key));
         assertArrayEquals(new String[] { "tail" }, line.getArgs());
     }
 

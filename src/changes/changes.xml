@@ -76,6 +76,8 @@
         For example, if -p/--pair takes two arguments, -pair=one two now supplies "one" and "two". Previously it supplied "air" and "one".
         If Dkey names an option, -Dkey=value now supplies the value to that option. If the option is a flag, the parser rejects the token by default.
         Use -D key=value to set the property when -D uses '=' as its value separator.</action>
+      <action type="fix" dev="ggregory" due-to="Gary Gregory">Make DefaultParser consume and validate the remaining required arguments when a value is attached to a short option.
+        For example, if -p requires two arguments, -pone two now supplies both values. Using -pone alone throws MissingArgumentException.</action>
       <!-- ADD -->
       <action type="fix" dev="ggregory" due-to="Elric, Gary Gregory">Add AbstractHelpFormatter.printHelp(String, Options).</action>
       <!-- UPDATE -->
