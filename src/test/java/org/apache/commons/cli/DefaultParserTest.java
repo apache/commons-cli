@@ -25,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Properties;
 import java.util.Set;
 import java.util.stream.Stream;
@@ -43,6 +44,31 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class DefaultParserTest extends AbstractParserTestCase {
+
+    /** Looks up options registered with lowercase names regardless of the input case. */
+    private static final class CaseInsensitiveOptions extends Options {
+
+        private static final long serialVersionUID = 1L;
+
+        private static String normalize(final String name) {
+            return name == null ? null : name.toLowerCase(Locale.ROOT);
+        }
+
+        @Override
+        public Option getOption(final String opt) {
+            return super.getOption(normalize(opt));
+        }
+
+        @Override
+        public boolean hasOption(final String opt) {
+            return super.hasOption(normalize(opt));
+        }
+
+        @Override
+        public boolean hasShortOption(final String opt) {
+            return super.hasShortOption(normalize(opt));
+        }
+    }
 
     static class ExternalArgumentsProvider implements ArgumentsProvider {
 
@@ -186,6 +212,34 @@ class DefaultParserTest extends AbstractParserTestCase {
     }
 
     @Test
+    void testCaseInsensitiveConcatenatedOptions() throws ParseException {
+        final Options options = new CaseInsensitiveOptions()
+                .addOption(Option.builder("p").hasArg().optionalArg(true).get())
+                .addOption("x", "First flag")
+                .addOption("y", "Second flag");
+        final CommandLine line = parser.parse(options, new String[] { "-p", "-Xy" });
+        assertTrue(line.hasOption("p"));
+        assertNull(line.getOptionValue("p"));
+        assertTrue(line.hasOption("x"));
+        assertTrue(line.hasOption("y"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "-X, x", "-ZZ, zz", "-I, i", "-VERBOSE, verbose" })
+    void testCaseInsensitiveOptionKeys(final String token, final String key) throws ParseException {
+        final Options options = new CaseInsensitiveOptions()
+                .addOption(Option.builder("p").hasArg().optionalArg(true).get())
+                .addOption(Option.builder().longOpt("i").get())
+                .addOption(Option.builder().longOpt("verbose").get())
+                .addOption("x", "First flag")
+                .addOption("zz", "Second flag");
+        final CommandLine line = parser.parse(options, new String[] { "-p", token });
+        assertTrue(line.hasOption("p"));
+        assertNull(line.getOptionValue("p"));
+        assertTrue(line.hasOption(key));
+    }
+
+    @Test
     void testDeprecated() throws ParseException {
         final Set<Option> handler = new HashSet<>();
         parser = DefaultParser.builder().setDeprecatedHandler(handler::add).build();
@@ -238,6 +292,27 @@ class DefaultParserTest extends AbstractParserTestCase {
 
         final UnrecognizedOptionException e = assertThrows(UnrecognizedOptionException.class, () -> parser.parse(options, args, null, false));
         assertTrue(e.getMessage().contains("-d"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = { true, false })
+    void testLongOnlyOptionKeysWithSingleDash(final boolean allowPartialMatching) throws ParseException {
+        final DefaultParser parser = DefaultParser.builder().setAllowPartialMatching(allowPartialMatching).get();
+        final Options options = new Options()
+                .addOption(Option.builder().longOpt("i").get())
+                .addOption(Option.builder().longOpt("import").get())
+                .addOption("x", "Flag")
+                .addOption(Option.builder("p").hasArg().optionalArg(true).get());
+
+        final CommandLine exact = parser.parse(options, new String[] { "-i", "-import" });
+        assertTrue(exact.hasOption("i"));
+        assertTrue(exact.hasOption("import"));
+
+        final CommandLine combined = parser.parse(options, new String[] { "-p", "-ix" });
+        assertTrue(combined.hasOption("p"));
+        assertNull(combined.getOptionValue("p"));
+        assertTrue(combined.hasOption("i"));
+        assertTrue(combined.hasOption("x"));
     }
 
     @Override
@@ -485,6 +560,13 @@ class DefaultParserTest extends AbstractParserTestCase {
     @Test
     @Disabled("Test case handled in the parameterized tests as \"DEFAULT behavior\"")
     void testShortOptionConcatenatedQuoteHandling() throws Exception {
+    }
+
+    @Test
+    void testSingleLetterLongAliasIsNotAnOptionKey() throws ParseException {
+        final Options options = new Options().addOption("q", "e", false, "Flag");
+        assertThrows(UnrecognizedOptionException.class, () -> parser.parse(options, new String[] { "-e" }));
+        assertTrue(parser.parse(options, new String[] { "--e" }).hasOption("q"));
     }
 
     @ParameterizedTest

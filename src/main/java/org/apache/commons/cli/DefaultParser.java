@@ -555,14 +555,14 @@ public class DefaultParser implements CommandLineParser {
         final int pos = indexOfEqual(token);
         if (token.length() == 1) {
             // -S
-            if (options.hasShortOption(token)) {
+            if (options.hasOptionKey(token)) {
                 handleOption(options.getOption(token));
             } else {
                 handleUnknownToken(hyphenToken);
             }
         } else if (pos == -1) {
             // no equal sign found (-xxx)
-            if (options.hasShortOption(token)) {
+            if (options.hasOptionKey(token)) {
                 handleOption(options.getOption(token));
             } else if (!getMatchingLongOptions(token).isEmpty()) {
                 // -L or -l
@@ -730,9 +730,15 @@ public class DefaultParser implements CommandLineParser {
     }
 
     /**
-     * Tests if the token looks like a short option.
+     * Tests whether a token looks like a short option.
+     *
+     * <p>
+     * After removing the leading hyphen and any {@code =value} suffix, this method checks the name and then its first character against
+     * {@link Option#getKey() option keys}. A single-character key can start a group of options or take an attached argument.
+     * </p>
      *
      * @param token The command line token to test.
+     * @return {@code true} if the name or its first character matches an option key.
      */
     private boolean isShortOption(final String token) {
         // short options (-S, -SV, -S=V, -SV1=V2, -S1S2)
@@ -742,11 +748,11 @@ public class DefaultParser implements CommandLineParser {
         // remove leading "-" and "=value"
         final int pos = indexOfEqual(token);
         final String optName = pos == -1 ? token.substring(1) : token.substring(1, pos);
-        if (options.hasShortOption(optName)) {
+        if (options.hasOptionKey(optName)) {
             return true;
         }
         // check for several concatenated short options
-        return !optName.isEmpty() && options.hasShortOption(String.valueOf(optName.charAt(0)));
+        return !optName.isEmpty() && options.hasOptionKey(String.valueOf(optName.charAt(0)));
     }
 
     /**

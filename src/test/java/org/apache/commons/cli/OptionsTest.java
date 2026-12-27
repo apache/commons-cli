@@ -32,6 +32,8 @@ import java.util.List;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 @SuppressWarnings("deprecation") // tests some deprecated classes
 class OptionsTest {
@@ -277,6 +279,24 @@ class OptionsTest {
         options.addOption(OptionBuilder.create("x"));
         final MissingOptionException e = assertThrows(MissingOptionException.class, () -> new PosixParser().parse(options, new String[0]));
         assertEquals("Missing required options: f, x", e.getMessage());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "i, false, true", "import, false, true", "-import, false, true", "--import, false, true",
+        "x, true, false", "-x, true, false", "--x, true, false", "export, false, true",
+        "abc, true, false", "same, true, true", "missing, false, false", "'', false, false", ", false, false"
+    })
+    void testOptionMembership(final String name, final boolean shortName, final boolean longName) {
+        final Options options = new Options()
+                .addOption(Option.builder().longOpt("i").get())
+                .addOption(Option.builder().longOpt("import").get())
+                .addOption(Option.builder("x").longOpt("export").get())
+                .addOption(Option.builder("abc").get())
+                .addOption(Option.builder("same").longOpt("same").get());
+        assertEquals(shortName, options.hasShortOption(name));
+        assertEquals(longName, options.hasLongOption(name));
+        assertEquals(shortName || longName, options.hasOption(name));
     }
 
     @Test

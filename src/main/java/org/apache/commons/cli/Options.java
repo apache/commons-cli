@@ -44,7 +44,7 @@ public class Options implements Serializable {
     /** The serial version UID. */
     private static final long serialVersionUID = 1L;
 
-    /** A map of the options with the character key */
+    /** Maps each option's {@link Option#getKey() key} to the option. */
     private final Map<String, Option> shortOpts = new LinkedHashMap<>();
 
     /** A map of the options with the long key */
@@ -315,15 +315,38 @@ public class Options implements Serializable {
     }
 
     /**
-     * Tests whether the named {@link Option} is a member of this {@link Options}.
+     * Tests whether the specified name matches an option key.
      *
-     * @param opt short name of the {@link Option}.
-     * @return true if the named {@link Option} is a member of this {@link Options}.
+     * @param opt The option name, optionally prefixed with one or two hyphens.
+     * @return {@code true} if the name matches a short name or the long name of a long-only option.
+     * @see Option#getKey()
+     */
+    boolean hasOptionKey(final String opt) {
+        // Use the public lookup methods to honor overrides in subclasses.
+        if (hasShortOption(opt)) {
+            return true;
+        }
+        final Option option = getOption(opt);
+        return option != null && option.getOpt() == null;
+    }
+
+    /**
+     * Tests whether an option has the specified short name.
+     *
+     * <p>
+     * For example, if {@code --import} has no short name, {@code hasShortOption("import")} returns {@code false} even though
+     * {@link Option#getKey()} returns {@code "import"}.
+     * </p>
+     *
+     * @param opt The short name, optionally prefixed with one or two hyphens.
+     * @return {@code true} if an option has the specified short name.
      * @since 1.3
+     * @see #hasLongOption(String)
+     * @see #hasOption(String)
      */
     public boolean hasShortOption(final String opt) {
-        final String clean = Util.stripLeadingHyphens(opt);
-        return shortOpts.containsKey(clean);
+        final Option option = shortOpts.get(Util.stripLeadingHyphens(opt));
+        return option != null && option.getOpt() != null;
     }
 
     /**
