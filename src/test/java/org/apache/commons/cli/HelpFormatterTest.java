@@ -38,6 +38,7 @@ import org.apache.commons.cli.HelpFormatter.Builder;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -619,8 +620,9 @@ class HelpFormatterTest {
         assertEquals("usage: app -f" + EOL, out.toString());
     }
 
-    @Test
-    void testPrintRequiredOptionGroupUsage() {
+    @ParameterizedTest
+    @CsvSource({ "false, -a | -b | -c", "true, [-a | -d] -b | -c" })
+    void testPrintRequiredOptionGroupUsage(final boolean shareOption, final String expected) {
         final OptionGroup optionGroup = new OptionGroup();
         optionGroup.addOption(Option.builder("a").get());
         optionGroup.addOption(Option.builder("b").get());
@@ -629,13 +631,16 @@ class HelpFormatterTest {
 
         final Options options = new Options();
         options.addOptionGroup(optionGroup);
+        if (shareOption) {
+            options.addOptionGroup(new OptionGroup().addOption(options.getOption("a")).addOption(Option.builder("d").get()));
+        }
 
         final StringWriter out = new StringWriter();
 
         final HelpFormatter formatter = new HelpFormatter();
         formatter.printUsage(new PrintWriter(out), 80, "app", options);
 
-        assertEquals("usage: app -a | -b | -c" + EOL, out.toString());
+        assertEquals("usage: app " + expected + EOL, out.toString());
     }
 
     // uses the test for CLI-131 to implement CLI-155

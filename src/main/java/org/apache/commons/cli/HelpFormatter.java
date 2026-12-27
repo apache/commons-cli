@@ -390,18 +390,19 @@ public class HelpFormatter {
     }
 
     /**
-     * Appends the usage clause for an OptionGroup to a StringBuffer. The clause is wrapped in square brackets if the group
-     * is required. The display of the options is handled by appendOption
+     * Appends the usage clause for the options still registered in a group.
      *
-     * @param buff The StringBuilder to append to
-     * @param optionGroup The group to append
+     * @param buff The StringBuilder to append to.
+     * @param options The options that determine group membership.
+     * @param optionGroup The group to append.
      * @see #appendOption(StringBuilder,Option,boolean)
      */
-    private void appendOptionGroup(final StringBuilder buff, final OptionGroup optionGroup) {
+    private void appendOptionGroup(final StringBuilder buff, final Options options, final OptionGroup optionGroup) {
         if (!optionGroup.isRequired()) {
             buff.append("[");
         }
         final List<Option> optList = new ArrayList<>(optionGroup.getOptions());
+        optList.removeIf(option -> options.getOptionGroup(option) != optionGroup);
         if (getOptionComparator() != null) {
             Collections.sort(optList, getOptionComparator());
         }
@@ -892,7 +893,7 @@ public class HelpFormatter {
                     // add the group to the processed list
                     processedGroups.add(group);
                     // add the usage clause
-                    appendOptionGroup(buff, group);
+                    appendOptionGroup(buff, options, group);
                 }
                 // otherwise the option was displayed in the group
                 // previously so ignore it.

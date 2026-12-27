@@ -31,9 +31,12 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Stream;
 
+import org.apache.commons.cli.DefaultParser;
+import org.apache.commons.cli.MissingOptionException;
 import org.apache.commons.cli.Option;
 import org.apache.commons.cli.OptionGroup;
 import org.apache.commons.cli.Options;
+import org.apache.commons.cli.ParseException;
 import org.apache.commons.cli.example.XhtmlHelpAppendable;
 import org.apache.commons.io.IOUtils;
 import org.junit.jupiter.api.Test;
@@ -636,6 +639,68 @@ class HelpFormatterTest {
         // @formatter:on
         assertEquals("[-f] [--five <other>] [-o <arg>] [-s <arg>] --six <other> -t <other> | -th", underTest.toSyntaxOptions(options),
                 "options with required group failed");
+    }
+
+    @Test
+    void testToSyntaxOptionsCustomGroupLookup() {
+        final Option option = Option.builder("a").get();
+        final Option alternative = Option.builder("b").get();
+        final HelpFormatter formatter = HelpFormatter.builder().get();
+        assertEquals("[-a | -b]", formatter.toSyntaxOptions(Collections.singletonList(option), opt -> new OptionGroup().addOption(opt).addOption(alternative)));
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "a,", "b,b" })
+    void testToSyntaxOptionsFiltersGroupSelection(final String selected, final String expected) throws ParseException {
+        final Option shared = Option.builder("a").get();
+        final OptionGroup first = new OptionGroup().addOption(shared).addOption(Option.builder("b").get());
+        final Options options = new Options().addOptionGroup(first);
+        new DefaultParser().parse(options, new String[] { "-" + selected });
+        options.addOptionGroup(new OptionGroup().addOption(shared));
+
+        final List<String> selections = new ArrayList<>();
+        final HelpFormatter formatter = new HelpFormatter(HelpFormatter.builder()) {
+            @Override
+            public String toSyntaxOptions(final OptionGroup group) {
+                selections.add(group.getSelected());
+                return super.toSyntaxOptions(group);
+            }
+        };
+        assertEquals("[-a] [-b]", formatter.toSyntaxOptions(options));
+        assertEquals(Arrays.asList(null, expected), selections);
+        assertEquals(selected, first.getSelected());
+    }
+
+    @Test
+    void testToSyntaxOptionsSharedOptionUsesLastGroup() throws ParseException {
+        final Option shared = Option.builder("a").get();
+        final OptionGroup required = new OptionGroup().addOption(shared).addOption(Option.builder("b").get());
+        required.setRequired(true);
+        final OptionGroup optional = new OptionGroup().addOption(shared).addOption(Option.builder("c").get());
+        final Options options = new Options().addOptionGroup(required).addOptionGroup(optional);
+        final DefaultParser parser = new DefaultParser();
+        assertThrows(MissingOptionException.class, () -> parser.parse(options, new String[] { "-a" }));
+        assertTrue(parser.parse(options, new String[] { "-b" }).hasOption("b"));
+
+        final HelpFormatter formatter = HelpFormatter.builder().get();
+        assertEquals("[-a | -c] -b", formatter.toSyntaxOptions(options));
+        assertEquals("[-a | -c] -b", formatter.toSyntaxOptions(new Options().addOptions(options)));
+        assertEquals("-a | -b", formatter.toSyntaxOptions(required));
+
+        options.addOptionGroup(required);
+        assertEquals("-a | -b [-c]", formatter.toSyntaxOptions(options));
+        assertEquals("[-a | -c]", formatter.toSyntaxOptions(optional));
+    }
+
+    @Test
+    void testToSyntaxOptionsSharedOptionWithSortingDisabled() {
+        final Option shared = Option.builder().longOpt("all").get();
+        final OptionGroup first = new OptionGroup().addOption(Option.builder("d").get()).addOption(shared).addOption(Option.builder("b").get());
+        final OptionGroup second = new OptionGroup().addOption(Option.builder("c").get()).addOption(shared);
+        final Options options = new Options().addOptionGroup(first).addOptionGroup(second);
+        final HelpFormatter formatter = HelpFormatter.builder().setComparator(null).setOptionGroupSeparator(" or ").get();
+        assertEquals("[-d or -b] [-c or --all]", formatter.toSyntaxOptions(options));
+        assertEquals("[-d or --all or -b]", formatter.toSyntaxOptions(first));
     }
 
     @Test

@@ -20,12 +20,15 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
+import org.apache.commons.cli.AlreadySelectedException;
 import org.apache.commons.cli.Option;
 import org.apache.commons.cli.OptionGroup;
 import org.apache.commons.cli.Options;
@@ -184,6 +187,35 @@ public abstract class AbstractHelpFormatter {
      * The string to display at the beginning of the usage statement: {@value}.
      */
     public static final String DEFAULT_SYNTAX_PREFIX = "usage: ";
+
+    /**
+     * Gets the group to display without changing the original group or its member order.
+     *
+     * @param options The options that determine group membership.
+     * @param group The group to format.
+     * @return The original group if all members still belong to it, otherwise a group containing only the remaining members.
+     */
+    private static OptionGroup getEffectiveGroup(final Options options, final OptionGroup group) {
+        final List<Option> members = new ArrayList<>(group.getOptions());
+        if (!members.removeIf(option -> options.getOptionGroup(option) != group)) {
+            return group;
+        }
+        final OptionGroup filtered = new OptionGroup();
+        filtered.setRequired(group.isRequired());
+        final String selected = group.getSelected();
+        for (final Option member : members) {
+            filtered.addOption(member);
+            if (selected != null && selected.equals(member.getKey())) {
+                try {
+                    filtered.setSelected(member);
+                } catch (final AlreadySelectedException e) {
+                    // A new group can only receive the one selection from the original group.
+                    throw new IllegalStateException(e);
+                }
+            }
+        }
+        return filtered;
+    }
 
     /** The comparator for sorting {@link Option} collections */
     private final Comparator<Option> comparator;
@@ -446,7 +478,7 @@ public abstract class AbstractHelpFormatter {
      * Return the string representation of the options as used in the syntax display.
      *
      * @param options The options to create the string representation for.
-     * @param lookup  A function to determine if the Option is part of an OptionGroup that has already been processed.
+     * @param lookup  A function that returns the group for an option, or {@code null} for an ungrouped option.
      * @return The string representation of the options as used in the syntax display.
      */
     protected String toSyntaxOptions(final Iterable<Option> options, final Function<Option, OptionGroup> lookup) {
@@ -508,12 +540,24 @@ public abstract class AbstractHelpFormatter {
     }
 
     /**
-     * Return the string representation of the options as used in the syntax display.
+     * Formats the options and their groups for the syntax display.
+     *
+     * <p>
+     * If several groups share an option, only the group returned by {@link Options#getOptionGroup(Option)} displays it.
+     * Overrides of {@link #toSyntaxOptions(OptionGroup)} receive a filtered copy of any group that loses members.
+     * The copy retains the required flag and the selection if the selected option still belongs to the group.
+     * Use {@link #toSyntaxOptions(OptionGroup)} to display all members of an individual group.
+     * </p>
      *
      * @param options The {@link Options} to create the string representation for.
      * @return The string representation of the options as used in the syntax display.
      */
     public String toSyntaxOptions(final Options options) {
-        return toSyntaxOptions(options.getOptions(), options::getOptionGroup);
+        // Return the same group for each of its members so the formatter prints it only once.
+        final Map<OptionGroup, OptionGroup> groups = new IdentityHashMap<>();
+        return toSyntaxOptions(options.getOptions(), option -> {
+            final OptionGroup group = options.getOptionGroup(option);
+            return group == null ? null : groups.computeIfAbsent(group, key -> getEffectiveGroup(options, key));
+        });
     }
 }

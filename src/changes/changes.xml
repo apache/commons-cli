@@ -97,6 +97,8 @@
         Each result has its own argument and option lists and retains the original Option instances.</action>
       <action type="fix" dev="ggregory" due-to="Gary Gregory">Use wrapper arrays in CommandLine.getParsedOptionValues() for primitive option types.
         For example, an option configured with type(int.class).converter(Integer::valueOf) now returns an Integer[] instead of throwing ClassCastException.</action>
+      <action type="fix" dev="ggregory" due-to="Gary Gregory">Show a shared option only in its last registered group in HelpFormatter usage.
+        For example, registering the required group {-a, -b} followed by the optional group {-a, -c} now produces [-a | -c] -b.</action>
       <!-- ADD -->
       <action type="fix" dev="ggregory" due-to="Elric, Gary Gregory">Add AbstractHelpFormatter.printHelp(String, Options).</action>
       <!-- UPDATE -->
