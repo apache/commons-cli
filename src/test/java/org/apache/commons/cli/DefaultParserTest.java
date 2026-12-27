@@ -220,6 +220,13 @@ class DefaultParserTest extends AbstractParserTestCase {
                 quoteHandlingModes("\"a\"b\"", "\"a\"b\"")).flatMap(cases -> cases);
     }
 
+    private static Stream<Arguments> singleLetterLongAliasNonOptionActions() {
+        return Stream.of(
+                Arguments.of(DefaultParser.NonOptionAction.IGNORE, true, new String[0]),
+                Arguments.of(DefaultParser.NonOptionAction.SKIP, true, new String[] { "-aec" }),
+                Arguments.of(DefaultParser.NonOptionAction.STOP, false, new String[] { "ec", "-x" }));
+    }
+
     private static Stream<Arguments> zeroArgsNonOptionActions() {
         return Stream.of(
                 Arguments.of(DefaultParser.NonOptionAction.IGNORE, true, new String[0]),
@@ -286,6 +293,15 @@ class DefaultParserTest extends AbstractParserTestCase {
         assertTrue(line.hasOption("p"));
         assertNull(line.getOptionValue("p"));
         assertTrue(line.hasOption(key));
+    }
+
+    @Test
+    void testConcatenatedShortOptionPrecedesLongAlias() throws ParseException {
+        options.addOption("q", "e", false, "Long alias").addOption("e", "Short flag");
+        final CommandLine line = parser.parse(options, new String[] { "-ae" });
+        assertTrue(line.hasOption("a"));
+        assertTrue(line.hasOption("e"));
+        assertFalse(line.hasOption("q"));
     }
 
     @Test
@@ -1087,11 +1103,32 @@ class DefaultParserTest extends AbstractParserTestCase {
         assertEquals(expected, line.getOptionValue("b"));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = { "-ae", "-ea" })
+    void testSingleLetterLongAliasInConcatenatedOptions(final String token) {
+        options.addOption("q", "e", false, "Flag");
+        final UnrecognizedOptionException ex = assertThrows(UnrecognizedOptionException.class, () -> parser.parse(options, new String[] { token }));
+        assertEquals(token, ex.getOption());
+    }
+
     @Test
     void testSingleLetterLongAliasIsNotAnOptionKey() throws ParseException {
         final Options options = new Options().addOption("q", "e", false, "Flag");
         assertThrows(UnrecognizedOptionException.class, () -> parser.parse(options, new String[] { "-e" }));
         assertTrue(parser.parse(options, new String[] { "--e" }).hasOption("q"));
+    }
+
+    @ParameterizedTest
+    @MethodSource("singleLetterLongAliasNonOptionActions")
+    void testSingleLetterLongAliasNonOptionAction(final DefaultParser.NonOptionAction action, final boolean hasNextOption, final String[] expectedArgs)
+            throws ParseException {
+        options.addOption("q", "e", false, "Flag").addOption("x", "Next flag");
+        final CommandLine line = new DefaultParser().parse(options, null, action, "-aec", "-x");
+        assertTrue(line.hasOption("a"));
+        assertFalse(line.hasOption("q"));
+        assertFalse(line.hasOption("c"));
+        assertEquals(hasNextOption, line.hasOption("x"));
+        assertArrayEquals(expectedArgs, line.getArgs());
     }
 
     @ParameterizedTest

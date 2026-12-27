@@ -82,6 +82,9 @@
         For example, if --pair takes two comma-separated values, pair=one now throws MissingArgumentException. Use pair=one,two to supply both values.</action>
       <action type="fix" dev="ggregory" due-to="Gary Gregory">Fix IllegalArgumentException in DefaultParser when a value separator precedes an equals sign
         in an attached short option argument. If -p takes two comma-separated values, -pone,two=three now supplies "one" and "two=three".</action>
+      <action type="fix" dev="ggregory" due-to="Gary Gregory">Fix DefaultParser accepting single-letter long aliases in concatenated short options.
+        For example, given -a and -q/--e, the parser now rejects -ae and -ea by default. Use -aq or -a --e to select both flags.
+        Options subclasses that accept alternate spellings of short names should recognize them in both hasShortOption(String) and getOption(String).</action>
       <!-- ADD -->
       <action type="fix" dev="ggregory" due-to="Elric, Gary Gregory">Add AbstractHelpFormatter.printHelp(String, Options).</action>
       <!-- UPDATE -->

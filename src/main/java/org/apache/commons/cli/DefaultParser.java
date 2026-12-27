@@ -461,6 +461,7 @@ public class DefaultParser implements CommandLineParser {
 
     /**
      * Processes concatenated short options from left to right, starting after the leading hyphen.
+     * Each option must match a single-character {@link Option#getKey() key}, which can be the name of a long-only option.
      * If an option accepts an argument and characters remain, the remaining characters supply its value.
      *
      * <p>
@@ -476,7 +477,7 @@ public class DefaultParser implements CommandLineParser {
     protected void handleConcatenatedOptions(final String token) throws ParseException {
         for (int i = 1; i < token.length(); i++) {
             final String ch = String.valueOf(token.charAt(i));
-            if (!options.hasOption(ch)) {
+            if (!options.hasOptionKey(ch)) {
                 handleUnknownToken(nonOptionAction == NonOptionAction.STOP && i > 1 ? token.substring(i) : token);
                 break;
             }
