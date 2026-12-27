@@ -20,6 +20,7 @@ package org.apache.commons.cli;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -27,8 +28,14 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayOutputStream;
+import java.io.FileInputStream;
+import java.io.FileNotFoundException;
+import java.io.IOException;
 import java.io.PrintStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Properties;
@@ -36,6 +43,7 @@ import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -723,6 +731,100 @@ class CommandLineTest {
 
         assertArrayEquals(thing, commandLine.getParsedOptionValues("Nope", thinger));
         checkHandler(false, handler, opt);
+    }
+
+    @Test
+    void testGetParsedOptionValuesClosesFileInputStreamsOnFailure(@TempDir final Path dir) throws Exception {
+        final String file = Files.createFile(dir.resolve("input")).toString();
+        final Option option = Option.builder("f").hasArgs().type(FileInputStream.class).get();
+        final ResourceConverter<?, ?> opener = assertInstanceOf(ResourceConverter.class, option.getConverter());
+        final List<FileInputStream> opened = new ArrayList<>();
+        final ResourceConverter<FileInputStream, Exception> trackingOpener = name -> {
+            final FileInputStream stream = FileInputStream.class.cast(opener.apply(name));
+            opened.add(stream);
+            return stream;
+        };
+        option.setConverter(trackingOpener);
+        final String[] args = { "-f", file, file, dir.resolve("missing").toString() };
+        final CommandLine line = new DefaultParser().parse(new Options().addOption(option), args);
+        try {
+            final ParseException failure = assertThrows(ParseException.class, () -> line.getParsedOptionValues('f'));
+            assertInstanceOf(FileNotFoundException.class, failure.getCause());
+            assertEquals(2, opened.size());
+            for (final FileInputStream stream : opened) {
+                assertThrows(IOException.class, stream::read);
+            }
+        } finally {
+            for (final FileInputStream stream : opened) {
+                stream.close();
+            }
+        }
+    }
+
+    @Test
+    void testGetParsedOptionValuesClosesResourceOnCastFailure() throws ParseException {
+        final AssertionError closeFailure = new AssertionError("Close failed");
+        final ResourceConverter<AutoCloseable, IOException> converter = name -> () -> {
+            throw closeFailure;
+        };
+        final Option option = Option.builder("r").hasArg().type(String.class).converter(converter).get();
+        final CommandLine line = new DefaultParser().parse(new Options().addOption(option), new String[] { "-r", "input" });
+        final ParseException failure = assertThrows(ParseException.class, () -> line.getParsedOptionValues(option));
+        assertInstanceOf(ClassCastException.class, failure.getCause());
+        assertArrayEquals(new Throwable[] { closeFailure }, failure.getCause().getSuppressed());
+    }
+
+    @Test
+    void testGetParsedOptionValuesClosesResourcesOnError() throws ParseException {
+        final AssertionError conversionFailure = new AssertionError("Conversion failed");
+        final IllegalStateException closeFailure = new IllegalStateException("Close failed");
+        final List<String> closed = new ArrayList<>();
+        final ResourceConverter<AutoCloseable, IOException> converter = name -> {
+            if ("fail".equals(name)) {
+                throw conversionFailure;
+            }
+            return () -> {
+                closed.add(name);
+                if ("second".equals(name)) {
+                    throw closeFailure;
+                }
+            };
+        };
+        final Option option = Option.builder("r").hasArgs().type(AutoCloseable.class).converter(converter).get();
+        final CommandLine line = new DefaultParser().parse(new Options().addOption(option), new String[] { "-r", "first", "second", "fail" });
+        assertSame(conversionFailure, assertThrows(AssertionError.class, () -> line.getParsedOptionValues(option)));
+        assertArrayEquals(new Throwable[] { closeFailure }, conversionFailure.getSuppressed());
+        assertEquals(Arrays.asList("second", "first"), closed);
+    }
+
+    @Test
+    void testGetParsedOptionValuesLeavesCustomStreamsOpenOnFailure(@TempDir final Path dir) throws Exception {
+        final IOException conversionFailure = new IOException("Conversion failed");
+        try (FileInputStream shared = new FileInputStream(Files.write(dir.resolve("input"), new byte[] { 42 }).toFile())) {
+            final Converter<FileInputStream, IOException> converter = name -> {
+                if ("shared".equals(name)) {
+                    return shared;
+                }
+                throw conversionFailure;
+            };
+            final Option option = Option.builder("f").hasArgs().type(FileInputStream.class).converter(converter).get();
+            final CommandLine line = new DefaultParser().parse(new Options().addOption(option), new String[] { "-f", "shared", "fail" });
+            final ParseException failure = assertThrows(ParseException.class, () -> line.getParsedOptionValues("f"));
+            assertSame(conversionFailure, failure.getCause());
+            assertEquals(42, shared.read());
+        }
+    }
+
+    @Test
+    void testGetParsedOptionValuesReturnsOpenFileInputStreams(@TempDir final Path dir) throws Exception {
+        final String file = Files.write(dir.resolve("input"), new byte[] { 42 }).toString();
+        final Options options = new Options().addOption(Option.builder("f").hasArgs().type(FileInputStream.class).get());
+        final CommandLine line = new DefaultParser().parse(options, new String[] { "-f", file, file });
+        final FileInputStream[] streams = line.getParsedOptionValues("f");
+        try (FileInputStream first = streams[0]; FileInputStream second = streams[1]) {
+            assertEquals(42, first.read());
+            assertEquals(42, second.read());
+        }
     }
 
     /**

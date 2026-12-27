@@ -56,7 +56,8 @@ import java.util.function.Supplier;
  * <p>
  * The {@code getParsedOptionValue} and {@code getParsedOptionValues} methods apply the option's {@link Converter} each time stored option values are retrieved
  * and do not cache the result, so a converter with side effects repeats them on each call. For example, the default converter for {@code FileInputStream}
- * options opens a new stream every time.
+ * options opens a new stream for each value. The caller must close the returned streams. If array conversion fails, {@code getParsedOptionValues} closes
+ * the streams this converter opened during that call. Custom converters remain responsible for their own cleanup on failure.
  * </p>
  */
 public class CommandLine implements Serializable {
@@ -841,13 +842,14 @@ public class CommandLine implements Serializable {
             return get(defaultValue);
         }
         final T[] result = (T[]) Array.newInstance(clazz, values.length);
-        try {
+        try (ConversionBatch batch = new ConversionBatch()) {
             for (int i = 0; i < values.length; i++) {
-                result[i] = clazz.cast(option.getConverter().apply(values[i]));
+                result[i] = clazz.cast(batch.convert(option.getConverter(), values[i]));
             }
+            batch.commit();
             return result;
-        } catch (final Exception t) {
-            throw ParseException.wrap(t);
+        } catch (final Exception e) {
+            throw ParseException.wrap(e);
         }
     }
 

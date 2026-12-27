@@ -19,6 +19,7 @@ package org.apache.commons.cli;
 
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileNotFoundException;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.net.URL;
@@ -243,7 +244,7 @@ public class TypeHandler {
         map.put(Path.class, Converter.PATH);
         map.put(Number.class, Converter.NUMBER);
         map.put(URL.class, Converter.URL);
-        map.put(FileInputStream.class, FileInputStream::new);
+        map.put(FileInputStream.class, (ResourceConverter<FileInputStream, FileNotFoundException>) FileInputStream::new);
         map.put(Long.class, Long::parseLong);
         map.put(Integer.class, Integer::parseInt);
         map.put(Short.class, Short::parseShort);

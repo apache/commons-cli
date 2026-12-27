@@ -59,6 +59,7 @@
       <action type="fix" dev="ggregory" due-to="Gary Gregory">Fix DefaultParser treating an option with missing arguments as a Java-style property flag based on the first character of its key.</action>
       <action type="fix" dev="ggregory" due-to="Gary Gregory">Make DefaultParser consume and validate the remaining required arguments when an option value follows an equals sign.</action>
       <action type="fix" dev="ggregory" due-to="Gary Gregory">Keep CommandLine option group lookups stable when a later parse reuses the same Options.</action>
+      <action type="fix" dev="ggregory" due-to="Gary Gregory">Close files opened by the built-in converter if CommandLine.getParsedOptionValues() fails.</action>
       <!-- ADD -->
       <action type="fix" dev="ggregory" due-to="Elric, Gary Gregory">Add AbstractHelpFormatter.printHelp(String, Options).</action>
       <!-- UPDATE -->
