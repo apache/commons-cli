@@ -56,6 +56,7 @@
       <action type="fix" dev="ggregory" due-to="w15115, Gary Gregory">Fix a NullPointerException when building a help formatter after calling AbstractHelpFormatter.Builder.setComparator(null) to disable sorting (#463).</action>
       <action type="fix" dev="ggregory" due-to="w15115, Gary Gregory">Preserve the option argument separator when copying an OptionFormatter and honor subsequent separator overrides (#464).</action>
       <action type="fix" dev="ggregory" due-to="w15115, Gary Gregory">Honor DefaultParser.Builder.setStripLeadingAndTrailingQuotes(true) for short option and Java-style property values supplied with an equals sign (#465).</action>
+      <action type="fix" dev="ggregory" due-to="Gary Gregory">Fix DefaultParser treating an option with missing arguments as a Java-style property flag based on the first character of its key.</action>
       <!-- ADD -->
       <action type="fix" dev="ggregory" due-to="Elric, Gary Gregory">Add AbstractHelpFormatter.printHelp(String, Options).</action>
       <!-- UPDATE -->

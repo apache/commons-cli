@@ -212,6 +212,16 @@ public class DefaultParser implements CommandLineParser {
         return token.indexOf(Char.EQUAL);
     }
 
+    /**
+     * Tests whether a Java-style property option received only a key, as in {@code -D verbose}.
+     *
+     * @param option The parsed option.
+     * @return Whether the key alone represents a boolean property.
+     */
+    private static boolean isJavaPropertyFlag(final Option option) {
+        return option.getKey().length() == 1 && option.getArgs() == 2 && option.getValueSeparator() == Char.EQUAL && option.getValuesList().size() == 1;
+    }
+
     /** The command-line instance. */
     protected CommandLine cmd;
 
@@ -340,10 +350,7 @@ public class DefaultParser implements CommandLineParser {
      * Throws a {@link MissingArgumentException} if the current option didn't receive the number of arguments expected.
      */
     private void checkRequiredArgs() throws ParseException {
-        if (currentOption != null && currentOption.requiresArg()) {
-            if (isJavaProperty(currentOption.getKey()) && currentOption.getValuesList().size() == 1) {
-                return;
-            }
+        if (currentOption != null && currentOption.requiresArg() && !isJavaPropertyFlag(currentOption)) {
             throw new MissingArgumentException(currentOption);
         }
     }

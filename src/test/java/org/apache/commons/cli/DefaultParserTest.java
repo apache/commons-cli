@@ -183,6 +183,14 @@ class DefaultParserTest extends AbstractParserTestCase {
         }
     }
 
+    private static Stream<Option> fixedArityOptions() {
+        return Stream.of(
+                Option.builder("p").numberOfArgs(2).get(),
+                Option.builder("p").numberOfArgs(2).valueSeparator(',').get(),
+                Option.builder("p").numberOfArgs(3).valueSeparator('=').get(),
+                Option.builder("pair").numberOfArgs(2).valueSeparator('=').get());
+    }
+
     private static Stream<Arguments> quoteHandlingModes(final String value, final String expectedWhenEnabled) {
         return Stream.of(
                 Arguments.of(null, value, value),
@@ -284,6 +292,38 @@ class DefaultParserTest extends AbstractParserTestCase {
         assertTrue(handler.contains(opt1));
         assertTrue(handler.contains(opt2));
         assertFalse(handler.contains(opt3));
+    }
+
+    @ParameterizedTest
+    @MethodSource("fixedArityOptions")
+    void testFixedArgumentCountBeforeNextOption(final Option option) {
+        options.addOption(option);
+        final String[] args = { "-" + option.getOpt(), "one", "-a" };
+        final MissingArgumentException ex = assertThrows(MissingArgumentException.class, () -> parser.parse(options, args));
+        assertEquals(option, ex.getOption());
+    }
+
+    @Test
+    void testFixedArgumentCountIgnoresUnrelatedShortOption() throws ParseException {
+        final Option pair = Option.builder().longOpt("pair").numberOfArgs(2).get();
+        options.addOption(pair);
+        final String[] args = { "--pair", "one" };
+        assertThrows(MissingArgumentException.class, () -> parser.parse(options, args));
+
+        options.addOption(Option.builder("p").numberOfArgs(3).get());
+        final MissingArgumentException ex = assertThrows(MissingArgumentException.class, () -> parser.parse(options, args));
+        assertEquals(pair, ex.getOption());
+
+        final CommandLine line = parser.parse(options, new String[] { "--pair", "one", "two" });
+        assertArrayEquals(new String[] { "one", "two" }, line.getOptionValues(pair));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "-D", "--define" })
+    void testJavaPropertyWithKeyOnly(final String token) throws ParseException {
+        options.addOption(Option.builder("D").longOpt("define").numberOfArgs(2).valueSeparator('=').get());
+        final CommandLine line = parser.parse(options, new String[] { token, "verbose" });
+        assertEquals("true", line.getOptionProperties("D").getProperty("verbose"));
     }
 
     @Test
