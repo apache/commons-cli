@@ -216,6 +216,72 @@ class OptionsTest {
     }
 
     @ParameterizedTest
+    @CsvSource({ "a, alpha, -a", ", alpha, --alpha" })
+    void testAddOptionsPreservesGroupForSharedOption(final String shortName, final String longName, final String token) throws ParseException {
+        final Option shared = new Option(shortName, longName, false, "Shared");
+        final OptionGroup left = new OptionGroup().addOption(shared).addOption(new Option("b", "other", false, "Left"));
+        final OptionGroup right = new OptionGroup().addOption(shared).addOption(new Option("c", "other", false, "Right"));
+        final DefaultParser parser = new DefaultParser();
+
+        // Use the same groups in both registration orders so the test does not depend on their hash codes.
+        for (final OptionGroup first : Arrays.asList(left, right)) {
+            final OptionGroup last = first == left ? right : left;
+            first.setRequired(true);
+            last.setRequired(false);
+            final Options source = new Options().addOptionGroup(first).addOptionGroup(last);
+            final Options copy = new Options().addOptions(source);
+            assertSame(last, source.getOptionGroup(shared));
+            assertSame(last, copy.getOptionGroup(shared));
+            assertSame(source.getOption("other"), copy.getOption("other"));
+
+            final String allowed = first == left ? "-b" : "-c";
+            final String conflicting = first == left ? "-c" : "-b";
+            final CommandLine line = parser.parse(copy, new String[] { token, allowed });
+            assertTrue(line.hasOption(shared));
+            assertTrue(line.hasOption(allowed));
+            final AlreadySelectedException conflict = assertThrows(AlreadySelectedException.class,
+                    () -> parser.parse(copy, new String[] { token, conflicting }));
+            assertSame(last, conflict.getOptionGroup());
+            assertThrows(AlreadySelectedException.class, () -> parser.parse(copy, new String[] { token, "--other" }));
+            final MissingOptionException missing = assertThrows(MissingOptionException.class, () -> parser.parse(copy, new String[] { token }));
+            assertEquals(Collections.singletonList(first), missing.getMissingOptions());
+        }
+    }
+
+    @Test
+    void testAddOptionsPreservesLongNameSharedWithStandaloneOption() throws ParseException {
+        final OptionGroup group = new OptionGroup().addOption(new Option("a", "First")).addOption(new Option("b", "mode", false, "Grouped"));
+        final Option standalone = new Option("c", "mode", false, "Standalone");
+        final Options source = new Options().addOptionGroup(group).addOption(standalone);
+        final Options copy = new Options().addOptions(source);
+
+        assertSame(standalone, copy.getOption("--mode"));
+        final CommandLine line = new DefaultParser().parse(copy, new String[] { "-a", "--mode" });
+        assertTrue(line.hasOption("a"));
+        assertTrue(line.hasOption("c"));
+    }
+
+    @Test
+    void testAddOptionsPreservesTargetGroupAfterLongOnlyOptionRename() {
+        final Option original = new Option("old", "Original");
+        final OptionGroup existing = new OptionGroup().addOption(original);
+        final Options target = new Options().addOptionGroup(existing);
+        final Option renamed = Option.builder().longOpt("old").get();
+        final OptionGroup group = new OptionGroup().addOption(renamed);
+        final Option other = Option.builder().longOpt("middle").get();
+        final OptionGroup otherGroup = new OptionGroup().addOption(other);
+        final Options source = new Options().addOptionGroup(group).addOptionGroup(otherGroup);
+        other.setLongOpt("new");
+        renamed.setLongOpt("middle");
+
+        target.addOptions(source);
+
+        assertSame(existing, target.getOptionGroup(original));
+        assertSame(group, target.getOptionGroup(renamed));
+        assertSame(otherGroup, target.getOptionGroup(other));
+    }
+
+    @ParameterizedTest
     @ValueSource(booleans = { true, false })
     void testAddOptionsRejectsConflictingLateGroupMember(final boolean conflictInTarget) {
         final OptionGroup first = new OptionGroup().addOption(new Option("a", "First"));

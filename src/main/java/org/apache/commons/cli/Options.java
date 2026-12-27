@@ -172,6 +172,7 @@ public class Options implements Serializable {
      *
      * <p>
      * Adding the group makes each member individually optional. If the group is required, the parser requires one of its members.
+     * If several groups share an option instance, the last group added determines which other options are mutually exclusive with it.
      * </p>
      *
      * @param optionGroup The option group to add.
@@ -203,6 +204,11 @@ public class Options implements Serializable {
      * long name.
      * </p>
      *
+     * <p>
+     * If several groups share an option, this method preserves the group that the source associates with it.
+     * If several options share a long name, copying the groups preserves the source's choice of option for that name.
+     * </p>
+     *
      * @param options The options to add.
      * @return The resulting Options instance.
      * @throws IllegalArgumentException if an incoming option key already names an option in this collection or a group member's key identifies a different
@@ -223,7 +229,11 @@ public class Options implements Serializable {
             }
             addOption(opt);
         });
-        groups.forEach(this::addOptionGroup);
+        if (!groups.isEmpty()) {
+            groups.forEach(this::addOptionGroup);
+            // Group iteration order can differ from the original registration order.
+            incoming.forEach(option -> restoreOptionMappings(options, option));
+        }
         return this;
     }
 
@@ -457,6 +467,27 @@ public class Options implements Serializable {
         } else if (!longOnly && longOpts.get(longName) != previous) {
             // A short option's long name may have changed since registration. Find the old mapping by identity.
             longOpts.values().removeIf(option -> option == previous);
+        }
+    }
+
+    /**
+     * Restores the group and long name mappings that registering the copied groups may have overwritten.
+     *
+     * @param source The collection being copied.
+     * @param option The copied option.
+     */
+    private void restoreOptionMappings(final Options source, final Option option) {
+        final String key = option.getKey();
+        // A long-only option may have been renamed since registration. Its current key may have belonged to a different option.
+        if (source.shortOpts.get(key) == option) {
+            final OptionGroup group = source.getOptionGroup(option);
+            if (group != null) {
+                optionGroups.replace(key, group);
+            }
+        }
+        final String longName = option.hasLongOpt() ? option.getLongOpt() : null;
+        if (longName != null && source.longOpts.get(longName) == option) {
+            longOpts.replace(longName, option);
         }
     }
 
