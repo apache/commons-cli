@@ -133,14 +133,21 @@ public class CommandLine implements Serializable {
         }
 
         /**
-         * Creates a new instance.
+         * Creates a command line with its own argument and option lists.
          *
-         * @return A new instance.
+         * <p>
+         * The builder retains its contents for subsequent calls. Each command line uses the original {@link Option} instances.
+         * </p>
+         *
+         * @return A new command line.
          * @since 1.10.0
          */
         @Override
         public CommandLine get() {
-            return new CommandLine(args, options, deprecatedHandler);
+            // Parsers start with an empty command line and populate it as they parse.
+            final List<String> argsCopy = args.isEmpty() ? new LinkedList<>() : new LinkedList<>(args);
+            final List<Option> optionsCopy = options.isEmpty() ? new ArrayList<>() : new ArrayList<>(options);
+            return new CommandLine(argsCopy, optionsCopy, deprecatedHandler);
         }
 
         /**

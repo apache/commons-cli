@@ -309,6 +309,50 @@ class CommandLineTest {
     }
 
     @Test
+    void testBuilderResultArgumentChangesAreLocal() {
+        final CommandLine.Builder builder = CommandLine.builder().addArg("one").addArg("two");
+        final CommandLine first = builder.get();
+        final CommandLine second = builder.get();
+
+        second.getArgList().clear();
+        assertTrue(second.getArgList().isEmpty());
+        assertArrayEquals(new String[] { "one", "two" }, first.getArgs());
+        assertArrayEquals(new String[] { "one", "two" }, builder.get().getArgs());
+    }
+
+    @Test
+    void testBuilderResultOptionRemovalIsLocal() {
+        final Option option = Option.builder("a").get();
+        final CommandLine.Builder builder = CommandLine.builder().addOption(option);
+        final CommandLine first = builder.get();
+        final CommandLine second = builder.get();
+
+        final Iterator<Option> iterator = first.iterator();
+        assertSame(option, iterator.next());
+        iterator.remove();
+        assertFalse(first.hasOption(option));
+        assertTrue(second.hasOption(option));
+        assertTrue(builder.get().hasOption(option));
+    }
+
+    @Test
+    void testBuilderReusePreservesEarlierResults() {
+        final Option firstOption = Option.builder("a").get();
+        final Option secondOption = Option.builder("b").get();
+        final CommandLine.Builder builder = CommandLine.builder();
+        final CommandLine empty = builder.get();
+        final CommandLine first = builder.addArg("one").addOption(firstOption).get();
+        final CommandLine second = builder.addArg("two").addOption(secondOption).get();
+
+        assertTrue(empty.getArgList().isEmpty());
+        assertEquals(0, empty.getOptions().length);
+        assertArrayEquals(new String[] { "one" }, first.getArgs());
+        assertArrayEquals(new Option[] { firstOption }, first.getOptions());
+        assertArrayEquals(new String[] { "one", "two" }, second.getArgs());
+        assertArrayEquals(new Option[] { firstOption, secondOption }, second.getOptions());
+    }
+
+    @Test
     void testGetOptionProperties() throws Exception {
         final String[] args = {"-Dparam1=value1", "-Dparam2=value2", "-Dparam3", "-Dparam4=value4", "-D", "--property", "foo=bar"};
 

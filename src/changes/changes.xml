@@ -93,6 +93,8 @@
         Copying groups also preserves which option a shared long name selects.</action>
       <action type="fix" dev="ggregory" due-to="Gary Gregory">Prevent a spurious MissingOptionException when Options.addOptionGroup() registers the same
         required group more than once. Registering the group again also honors changes to its required flag.</action>
+      <action type="fix" dev="ggregory" due-to="Gary Gregory">Prevent reuse of a CommandLine.Builder from changing earlier command lines.
+        Each result has its own argument and option lists and retains the original Option instances.</action>
       <!-- ADD -->
       <action type="fix" dev="ggregory" due-to="Elric, Gary Gregory">Add AbstractHelpFormatter.printHelp(String, Options).</action>
       <!-- UPDATE -->
