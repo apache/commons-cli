@@ -378,22 +378,20 @@ public class DefaultParser implements CommandLineParser {
     }
 
     /**
-     * Searches for a prefix that is the long name of an option (-Xmx512m).
+     * Finds the longest prefix that names a long option accepting an attached value, as in {@code -Xmx512m}.
      *
      * @param token The command line token to test.
+     * @return The matching prefix, or {@code null} if none matches.
      */
     private String getLongPrefix(final String token) {
         final String t = Util.stripLeadingHyphens(token);
-        int i;
-        String opt = null;
-        for (i = t.length() - 2; i > 1; i--) {
+        for (int i = t.length() - 1; i > 1; i--) {
             final String prefix = t.substring(0, i);
-            if (options.hasLongOption(prefix)) {
-                opt = prefix;
-                break;
+            if (options.hasLongOption(prefix) && options.getOption(prefix).acceptsArg()) {
+                return prefix;
             }
         }
-        return opt;
+        return null;
     }
 
     /**
@@ -411,6 +409,18 @@ public class DefaultParser implements CommandLineParser {
             matches.add(options.getOption(token).getLongOpt());
         }
         return matches;
+    }
+
+    /**
+     * Processes an attached value and keeps the option active only if more values are required.
+     *
+     * @param value The attached value.
+     */
+    private void handleAttachedValue(final String value) {
+        currentOption.processValue(stripLeadingAndTrailingQuotesDefaultOff(value));
+        if (!currentOptionRequiresArg()) {
+            currentOption = null;
+        }
     }
 
     /**
@@ -483,7 +493,7 @@ public class DefaultParser implements CommandLineParser {
             final Option option = options.getOption(key);
             if (option.acceptsArg()) {
                 handleOption(option);
-                handleValueAfterEqual(value);
+                handleAttachedValue(value);
             } else {
                 handleUnknownToken(currentToken);
             }
@@ -588,10 +598,9 @@ public class DefaultParser implements CommandLineParser {
             } else {
                 // look for a long prefix (-Xmx512m)
                 final String opt = getLongPrefix(token);
-                if (opt != null && options.getOption(opt).acceptsArg()) {
+                if (opt != null) {
                     handleOption(options.getOption(opt));
-                    currentOption.processValue(stripLeadingAndTrailingQuotesDefaultOff(token.substring(opt.length())));
-                    currentOption = null;
+                    handleAttachedValue(token.substring(opt.length()));
                 } else if (isJavaProperty(token)) {
                     // -SV1 (-Dflag)
                     handleOption(options.getOption(token.substring(0, 1)));
@@ -611,7 +620,7 @@ public class DefaultParser implements CommandLineParser {
                 final Option option = options.getOption(opt);
                 if (option != null && option.acceptsArg()) {
                     handleOption(option);
-                    handleValueAfterEqual(value);
+                    handleAttachedValue(value);
                 } else {
                     handleUnknownToken(hyphenToken);
                 }
@@ -620,7 +629,7 @@ public class DefaultParser implements CommandLineParser {
                 handleOption(options.getOption(opt.substring(0, 1)));
                 // Preserve quotes around the property key.
                 currentOption.processValue(opt.substring(1));
-                handleValueAfterEqual(value);
+                handleAttachedValue(value);
             } else {
                 // -L=V or -l=V
                 handleLongOptionWithEqual(hyphenToken);
@@ -680,18 +689,6 @@ public class DefaultParser implements CommandLineParser {
     }
 
     /**
-     * Processes the value after an equals sign and keeps the option active only if more values are required.
-     *
-     * @param value The value after the equals sign.
-     */
-    private void handleValueAfterEqual(final String value) {
-        currentOption.processValue(stripLeadingAndTrailingQuotesDefaultOff(value));
-        if (!currentOptionRequiresArg()) {
-            currentOption = null;
-        }
-    }
-
-    /**
      * Tests whether to treat the token as a value for an option that still accepts arguments.
      *
      * @param token The command line token to test.
@@ -727,11 +724,8 @@ public class DefaultParser implements CommandLineParser {
             // long or partial long options (--L, -L, --L=V, -L=V, --l, --l=V)
             return true;
         }
-        if (getLongPrefix(token) != null && !token.startsWith(OptionFormatter.DEFAULT_LONG_OPT_PREFIX)) {
-            // -LV
-            return true;
-        }
-        return false;
+        // -LV
+        return !token.startsWith(OptionFormatter.DEFAULT_LONG_OPT_PREFIX) && getLongPrefix(token) != null;
     }
 
     /**

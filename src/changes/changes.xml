@@ -61,6 +61,10 @@
       <action type="fix" dev="ggregory" due-to="Gary Gregory">Keep CommandLine option group lookups stable when a later parse reuses the same Options.</action>
       <action type="fix" dev="ggregory" due-to="Gary Gregory">Close files opened by the built-in converter if CommandLine.getParsedOptionValues() fails.</action>
       <action type="fix" dev="ggregory" due-to="Gary Gregory">Prevent MissingOptionException when Options.addOption() replaces a required option with an optional one.</action>
+      <action type="fix" dev="ggregory" due-to="Gary Gregory">Make DefaultParser recognize single-character values attached to long options, such as -Xmx1.
+        The parser chooses the longest matching option that accepts a value and checks for missing arguments.
+        This can change the meaning of combined short options. For example, suppose --ab takes a value and -a, -b, and -x are flags.
+        Previously, -abx selected all three flags. It now means --ab=x even with partial matching disabled. Use -a -b -x to select all three flags.</action>
       <!-- ADD -->
       <action type="fix" dev="ggregory" due-to="Elric, Gary Gregory">Add AbstractHelpFormatter.printHelp(String, Options).</action>
       <!-- UPDATE -->

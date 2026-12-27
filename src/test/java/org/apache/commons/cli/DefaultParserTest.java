@@ -426,10 +426,92 @@ class DefaultParserTest extends AbstractParserTestCase {
         assertEquals(expected, line.getOptionProperties("D").getProperty("key"));
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = { true, false })
+    void testLongOptionWithAttachedValue(final boolean allowPartialMatching) throws ParseException {
+        final DefaultParser parser = DefaultParser.builder().setAllowPartialMatching(allowPartialMatching).get();
+        final Options options = new Options().addOption(Option.builder().longOpt("Xmx").hasArg().get());
+        final CommandLine line = parser.parse(options, new String[] { "-Xmx1", "-Xmx12" });
+        assertArrayEquals(new String[] { "1", "12" }, line.getOptionValues("Xmx"));
+    }
+
+    @Test
+    void testLongOptionWithAttachedValueAfterOptionalArgument() throws ParseException {
+        options.addOption(Option.builder("p").optionalArg(true).get());
+        options.addOption(Option.builder().longOpt("Xmx").hasArg().get());
+        final CommandLine line = parser.parse(options, new String[] { "-p", "-Xmx1" });
+        assertTrue(line.hasOption("p"));
+        assertNull(line.getOptionValue("p"));
+        assertEquals("1", line.getOptionValue("Xmx"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "1", "12" })
+    void testLongOptionWithAttachedValueFixedArgumentCount(final String value) throws ParseException {
+        final Option pair = Option.builder().longOpt("pair").numberOfArgs(2).get();
+        options.addOption(pair);
+        final String token = "-pair" + value;
+        final CommandLine line = parser.parse(options, new String[] { token, "two", "tail" });
+        assertArrayEquals(new String[] { value, "two" }, line.getOptionValues(pair));
+        assertArrayEquals(new String[] { "tail" }, line.getArgs());
+        final MissingArgumentException ex = assertThrows(MissingArgumentException.class, () -> parser.parse(options, new String[] { token }));
+        assertEquals(pair, ex.getOption());
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "true, XmsM, 5", "false, Xms, M5" })
+    void testLongOptionWithAttachedValueLongestPrefix(final boolean hasArg, final String name, final String value) throws ParseException {
+        options.addOption(Option.builder().longOpt("Xms").hasArg().get());
+        options.addOption(Option.builder().longOpt("XmsM").hasArg(hasArg).get());
+        final CommandLine line = parser.parse(options, new String[] { "-XmsM5" });
+        assertEquals(1, line.getOptions().length);
+        assertEquals(value, line.getOptionValue(name));
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = { true, false })
+    void testLongOptionWithAttachedValuePrecedesConcatenatedShortOptions(final boolean allowPartialMatching) throws ParseException {
+        final DefaultParser parser = DefaultParser.builder().setAllowPartialMatching(allowPartialMatching).get();
+        final Options options = new Options()
+                .addOption("a", "First flag")
+                .addOption("b", "Second flag")
+                .addOption("x", "Third flag")
+                .addOption(Option.builder().longOpt("ab").hasArg().get());
+
+        final CommandLine attached = parser.parse(options, new String[] { "-abx" });
+        assertEquals("x", attached.getOptionValue("ab"));
+        assertEquals(1, attached.getOptions().length);
+
+        final CommandLine separate = parser.parse(options, new String[] { "-a", "-b", "-x" });
+        assertTrue(separate.hasOption("a"));
+        assertTrue(separate.hasOption("b"));
+        assertTrue(separate.hasOption("x"));
+        assertFalse(separate.hasOption("ab"));
+    }
+
+    @Test
+    void testLongOptionWithAttachedValuePrefersExactMatch() throws ParseException {
+        options.addOption(Option.builder().longOpt("Xmx").hasArg().get());
+        options.addOption(Option.builder("m").longOpt("Xmx1").get());
+        final CommandLine line = parser.parse(options, new String[] { "-Xmx1" });
+        assertTrue(line.hasOption("Xmx1"));
+        assertFalse(line.hasOption("Xmx"));
+    }
+
     @Override
     @Test
     @Disabled("Test case handled in the parameterized tests as \"DEFAULT behavior\"")
     void testLongOptionWithEqualsQuoteHandling() throws Exception {
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "-flagx", "-flagxy" })
+    void testLongOptionWithoutArgumentDoesNotMatchPrefix(final String token) throws ParseException {
+        options.addOption(Option.builder("p").hasArg().get());
+        options.addOption(Option.builder().longOpt("flag").get());
+        final CommandLine line = parser.parse(options, new String[] { "-p", token });
+        assertEquals(token, line.getOptionValue("p"));
+        assertFalse(line.hasOption("flag"));
     }
 
     @ParameterizedTest
