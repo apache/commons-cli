@@ -238,10 +238,12 @@ class OptionTest {
     @Test
     void testClear() {
         final TestOption option = new TestOption("x", true, "");
+        assertNull(option.getValues());
         assertTrue(option.getValuesList().isEmpty());
         option.addValue("a");
         assertEquals(1, option.getValuesList().size());
         option.clearValues();
+        assertNull(option.getValues());
         assertTrue(option.getValuesList().isEmpty());
     }
 

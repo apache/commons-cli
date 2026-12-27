@@ -765,9 +765,10 @@ public class Option implements Cloneable, Serializable {
     }
 
     /**
-     * Gets the values of this Option as a String array or an empty array if there are no values.
+     * Gets the values of this Option as a String array.
      *
-     * @return The values of this Option as a String array or an empty array if there are no values.
+     * @return The values of this Option as a String array, or {@code null} if there are no values.
+     * @see #getValuesList()
      */
     public String[] getValues() {
         return isValuesEmpty() ? null : values.toArray(EMPTY_STRING_ARRAY);
@@ -783,9 +784,10 @@ public class Option implements Cloneable, Serializable {
     }
 
     /**
-     * Gets the values of this Option as a List.  Will return an empty list if there are no values.
+     * Gets the values of this Option as a list.
      *
-     * @return The values of this Option as a List or an empty List if there are no values.
+     * @return The values of this Option as a list, or an empty list if there are no values.
+     * @see #getValues()
      */
     public List<String> getValuesList() {
         return values;
@@ -873,9 +875,9 @@ public class Option implements Cloneable, Serializable {
     }
 
     /**
-     * Tests whether this Option has any values.
+     * Tests whether this Option has no values.
      *
-     * @return whether this Option has any values.
+     * @return {@code true} if this Option has no values.
      */
     boolean isValuesEmpty() {
         return values.isEmpty();
