@@ -64,24 +64,31 @@ public class PosixParser extends Parser {
     }
 
     /**
-     * Breaks {@code token} into its constituent parts using the following algorithm.
+     * Splits a token containing short options into individual option and argument tokens.
+     *
+     * <p>
+     * The parser skips the leading {@code -} and appends each recognized option as a separate token prefixed with {@code -}. If an option
+     * {@link Option#hasArg() takes an argument} and characters remain, the parser appends them as a single argument and stops splitting the token.
+     * </p>
+     *
+     * <p>
+     * At the first unrecognized character, the parser stops splitting the token and retains all previously appended options.
+     * </p>
      *
      * <ul>
-     * <li>ignore the first character ("<strong>-</strong>")</li>
-     * <li>for each remaining character check if an {@link Option} exists with that id.</li>
-     * <li>if an {@link Option} does exist then add that character prepended with "<strong>-</strong>" to the list of processed
-     * tokens.</li>
-     * <li>if the {@link Option} can have an argument value and there are remaining characters in the token then add the
-     * remaining characters as a token to the list of processed tokens.</li>
-     * <li>if an {@link Option} does <strong>NOT</strong> exist <strong>AND</strong> {@code stopAtNonOption} <strong>IS</strong> set then add the
-     * special token "<strong>--</strong>" followed by the remaining characters and also the remaining tokens directly to the
-     * processed tokens list.</li>
-     * <li>if an {@link Option} does <strong>NOT</strong> exist <strong>AND</strong> {@code stopAtNonOption} <strong>IS NOT</strong> set then add
-     * that character prepended with "<strong>-</strong>".</li>
+     * <li>If {@code stopAtNonOption} is {@code false}, the parser appends the entire original token.</li>
+     * <li>If {@code stopAtNonOption} is {@code true}, the parser appends the remainder of the token starting with the unrecognized character. If there is no
+     * current option or it takes no argument, the parser inserts {@code --} before this remainder and copies all subsequent command-line arguments without
+     * further processing.</li>
      * </ul>
      *
-     * @param token The current token to be <strong>burst</strong>.
-     * @param stopAtNonOption Specifies whether to stop processing at the first non-Option encountered.
+     * <p>
+     * For example, if the only option is the flag {@code -a}, splitting {@code -ax} produces {@code -a} and {@code -ax} when {@code stopAtNonOption} is
+     * {@code false}, or {@code -a}, {@code --}, and {@code x} when it is {@code true}.
+     * </p>
+     *
+     * @param token The token to split.
+     * @param stopAtNonOption Whether to treat the remainder of the token as a non-option at the first unrecognized character.
      */
     protected void burstToken(final String token, final boolean stopAtNonOption) {
         for (int i = 1; i < token.length(); i++) {
