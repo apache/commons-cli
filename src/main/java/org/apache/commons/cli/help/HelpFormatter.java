@@ -154,10 +154,11 @@ public class HelpFormatter extends AbstractHelpFormatter {
     }
 
     /**
-     * Gets the table definition for the options.
+     * Gets the option table in comparator order, or in input order if sorting is disabled.
      *
-     * @param options The collection of {@link Option} instances to create the table from.
+     * @param options The options to include, or {@code null} for an empty table.
      * @return A {@link TableDefinition} to display the options.
+     * @see #sort(Iterable)
      */
     @Override
     public TableDefinition getTableDefinition(final Iterable<Option> options) {
@@ -176,7 +177,7 @@ public class HelpFormatter extends AbstractHelpFormatter {
         styles.add(builder.get());
         // setup the rows for the table.
         final List<List<String>> rows = new ArrayList<>();
-        options.forEach(option -> {
+        sort(options).forEach(option -> {
             final List<String> row = new ArrayList<>();
             // create an option formatter to correctly format the parts of the option
             final OptionFormatter formatter = getOptionFormatBuilder().build(option);

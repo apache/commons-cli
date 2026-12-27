@@ -17,6 +17,7 @@
 package org.apache.commons.cli.help;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertIterableEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -85,6 +86,10 @@ class HelpFormatterTest {
         assertEquals(expected, formatter.sort(options.getOptions()));
         assertEquals(String.format("[-%s] [-%s] [-%s]", first, second, third), formatter.toSyntaxOptions(options));
 
+        final List<String> labels = new ArrayList<>();
+        formatter.getTableDefinition(options.getOptions()).rows().forEach(row -> labels.add(row.get(0)));
+        assertEquals(Arrays.asList("-" + first, "-" + second, "-" + third), labels);
+
         final OptionGroup group = new OptionGroup();
         options.getOptions().forEach(group::addOption);
         assertEquals(String.format("[-%s | -%s | -%s]", first, second, third), formatter.toSyntaxOptions(group));
@@ -109,6 +114,24 @@ class HelpFormatterTest {
         assertTrue(formatter.sort((Iterable<Option>) null).isEmpty());
         assertTrue(formatter.sort((Options) null).isEmpty());
         assertTrue(formatter.sort(Collections.emptyList()).isEmpty());
+        assertIterableEquals(Collections.emptyList(), formatter.getTableDefinition(null).rows());
+    }
+
+    @Test
+    void testGetTableDefinitionUsesDefaultComparator() {
+        final HelpFormatter formatter = HelpFormatter.builder().setShowSince(false).get();
+        final Option alpha = new Option("a", "Alpha");
+        final Option beta = Option.builder().longOpt("beta").desc("Beta").get();
+        final Option charlie = new Option("C", "Charlie");
+        final List<Option> options = Arrays.asList(charlie, beta, alpha);
+
+        final TableDefinition table = formatter.getTableDefinition(options);
+        final List<List<String>> expected = Arrays.asList(
+                Arrays.asList("-a", "Alpha"),
+                Arrays.asList("--beta", "Beta"),
+                Arrays.asList("-C", "Charlie"));
+        assertIterableEquals(expected, table.rows());
+        assertEquals(Arrays.asList(charlie, beta, alpha), options);
     }
 
     @ParameterizedTest
