@@ -72,6 +72,10 @@
       <action type="fix" dev="ggregory" due-to="Gary Gregory">Preserve argument name and optional delimiters in existing OptionFormatter instances when reusing the builder.</action>
       <action type="fix" dev="ggregory" due-to="Gary Gregory">Make DefaultParser select the matched long option when another option has the same short name.
         For example, given -i/--input and -input/--config, --input now selects -i. The exact single-dash form -input still selects --config.</action>
+      <action type="fix" dev="ggregory" due-to="Gary Gregory">Make DefaultParser give exact option names precedence over Java-style properties.
+        For example, if -p/--pair takes two arguments, -pair=one two now supplies "one" and "two". Previously it supplied "air" and "one".
+        If Dkey names an option, -Dkey=value now supplies the value to that option. If the option is a flag, the parser rejects the token by default.
+        Use -D key=value to set the property when -D uses '=' as its value separator.</action>
       <!-- ADD -->
       <action type="fix" dev="ggregory" due-to="Elric, Gary Gregory">Add AbstractHelpFormatter.printHelp(String, Options).</action>
       <!-- UPDATE -->

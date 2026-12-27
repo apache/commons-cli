@@ -37,6 +37,11 @@ import org.apache.commons.cli.help.OptionFormatter;
  * For example, given {@code -i, --input} and {@code -input, --config}, {@code --input} selects {@code -i} and {@code -input} selects {@code --config}.
  * </p>
  *
+ * <p>
+ * In a token such as {@code -Dkey=value}, an exact option name {@code Dkey} takes precedence over a Java-style property for {@code -D}.
+ * A partial match for a longer option name leaves the property interpretation unchanged.
+ * </p>
+ *
  * @since 1.3
  */
 public class DefaultParser implements CommandLineParser {
@@ -581,22 +586,21 @@ public class DefaultParser implements CommandLineParser {
         } else {
             // equal sign found (-xxx=yyy)
             final String opt = token.substring(0, pos);
-            final String value = token.substring(pos + 1);
-            if (opt.length() == 1) {
-                // -S=V
+            final boolean propertyCandidate = opt.length() > 1 && isJavaProperty(opt);
+            if (opt.length() == 1 || propertyCandidate) {
+                // An exact option name takes precedence over splitting off a property key.
                 final Option option = options.getOption(opt);
                 if (option != null && option.acceptsArg()) {
                     handleOption(option);
-                    handleAttachedValue(value);
+                } else if (option == null && propertyCandidate) {
+                    // Preserve quotes around the property key in -Dkey=value.
+                    handleOption(options.getOption(opt.substring(0, 1)));
+                    currentOption.processValue(opt.substring(1));
                 } else {
                     handleUnknownToken(hyphenToken);
+                    return;
                 }
-            } else if (isJavaProperty(opt)) {
-                // -SV1=V2 (-Dkey=value)
-                handleOption(options.getOption(opt.substring(0, 1)));
-                // Preserve quotes around the property key.
-                currentOption.processValue(opt.substring(1));
-                handleAttachedValue(value);
+                handleAttachedValue(token.substring(pos + 1));
             } else {
                 // -L=V or -l=V
                 handleLongOption(hyphenToken);

@@ -317,6 +317,60 @@ class DefaultParserTest extends AbstractParserTestCase {
         assertFalse(handler.contains(opt3));
     }
 
+    @Test
+    void testExactFlagRejectsJavaPropertyValue() {
+        options.addOption(Option.builder("D").hasArgs().valueSeparator('=').get());
+        options.addOption("d", "Debug", false, "Debug");
+        final String token = "-Debug=true";
+        final UnrecognizedOptionException ex = assertThrows(UnrecognizedOptionException.class, () -> parser.parse(options, new String[] { token }));
+        assertEquals(token, ex.getOption());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = { true, false })
+    void testExactLongOptionPrecedesJavaProperty(final boolean allowPartialMatching) throws ParseException {
+        final Option pair = Option.builder("p").longOpt("pair").numberOfArgs(2).get();
+        options.addOption(pair);
+        final DefaultParser parser = DefaultParser.builder().setAllowPartialMatching(allowPartialMatching).get();
+        final CommandLine line = parser.parse(options, new String[] { "-pair=one", "two", "tail" });
+
+        assertArrayEquals(new String[] { "one", "two" }, line.getOptionValues(pair));
+        assertArrayEquals(new String[] { "tail" }, line.getArgs());
+        final MissingArgumentException ex = assertThrows(MissingArgumentException.class, () -> parser.parse(options, new String[] { "-pair=one" }));
+        assertEquals(pair, ex.getOption());
+    }
+
+    @Test
+    void testExactOptionLookupPrecedesJavaProperty() throws ParseException {
+        final Options options = new Options() {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            public Option getOption(final String opt) {
+                return super.getOption(CaseInsensitiveOptions.normalize(opt));
+            }
+        };
+        options.addOption(Option.builder("p").longOpt("pair").numberOfArgs(2).get());
+        final CommandLine line = parser.parse(options, new String[] { "-PAIR=one", "two" });
+
+        assertArrayEquals(new String[] { "one", "two" }, line.getOptionValues("p"));
+        assertTrue(line.getArgList().isEmpty());
+    }
+
+    @Test
+    void testExactShortOptionPrecedesJavaProperty() throws ParseException {
+        options.addOption(Option.builder("D").numberOfArgs(2).valueSeparator('=').get());
+        options.addOption("Dkey", true, "Key");
+
+        final CommandLine exact = parser.parse(options, new String[] { "-Dkey=value" });
+        assertEquals("value", exact.getOptionValue("Dkey"));
+        assertFalse(exact.hasOption("D"));
+
+        final CommandLine property = parser.parse(options, new String[] { "-D", "key=value" });
+        assertEquals("value", property.getOptionProperties("D").getProperty("key"));
+        assertFalse(property.hasOption("Dkey"));
+    }
+
     @ParameterizedTest
     @MethodSource("fixedArityOptions")
     void testFixedArgumentCountBeforeNextOption(final Option option) {
@@ -370,6 +424,18 @@ class DefaultParserTest extends AbstractParserTestCase {
         final CommandLine line = parser.parse(options, new String[] { token, "three", "tail" });
         assertArrayEquals(new String[] { "one", "two", "three" }, line.getOptionValues(triple));
         assertArrayEquals(new String[] { "tail" }, line.getArgs());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = { true, false })
+    void testJavaPropertyPrecedesPartialLongOption(final boolean allowPartialMatching) throws ParseException {
+        options.addOption(Option.builder("D").numberOfArgs(2).valueSeparator('=').get());
+        options.addOption("k", "Dkeyboard", true, "Keyboard");
+        final DefaultParser parser = DefaultParser.builder().setAllowPartialMatching(allowPartialMatching).get();
+        final CommandLine line = parser.parse(options, new String[] { "-Dkey=value", "-Dkeyboard=us" });
+
+        assertArrayEquals(new String[] { "key", "value" }, line.getOptionValues("D"));
+        assertEquals("us", line.getOptionValue("k"));
     }
 
     @ParameterizedTest
