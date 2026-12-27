@@ -21,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -453,6 +454,65 @@ class OptionsTest {
         assertEquals(shortName || longName, options.hasOption(name));
     }
 
+    @Test
+    void testReplaceLongOnlyOptionKeepsOtherRegistration() {
+        final Option option = Option.builder().longOpt("out").get();
+        final Options options = new Options().addOption(option);
+        option.setLongOpt("output");
+        options.addOption(option);
+        options.addOption("out", "Short only");
+
+        assertTrue(options.hasShortOption("out"));
+        assertFalse(options.hasLongOption("out"));
+        assertTrue(options.hasLongOption("output"));
+        assertSame(option, options.getOption("output"));
+    }
+
+    @Test
+    void testReplaceOptionDropsLongName() {
+        final Option replacement = new Option("o", "Short only");
+        final Options options = new Options().addOption("o", "out", false, "Original").addOption(replacement);
+
+        assertSame(replacement, options.getOption("o"));
+        assertFalse(options.hasOption("out"));
+        assertNull(options.getOption("--out"));
+        assertTrue(options.getMatchingOptions("--ou").isEmpty());
+    }
+
+    @Test
+    void testReplaceOptionKeepsLongNameOfAnotherOption() {
+        final Option other = new Option("x", "out", false, "Other");
+        final Options options = new Options().addOption("o", "out", false, "Original").addOption(other).addOption("o", "output", true, "Replacement");
+
+        assertSame(other, options.getOption("--out"));
+        assertEquals("o", options.getOption("--output").getKey());
+    }
+
+    @Test
+    void testReplaceOptionKeepsLongNameOrder() {
+        final Option replacement = new Option("o", "output", true, "Replacement");
+        final Options options = new Options().addOption("o", "output", false, "Original").addOption("x", "outside", false, "Other").addOption(replacement);
+
+        assertSame(replacement, options.getOption("--output"));
+        assertEquals(Arrays.asList("output", "outside"), options.getMatchingOptions("--ou"));
+    }
+
+    @Test
+    void testReplaceOptionRemovesObsoleteLongName() throws ParseException {
+        final Option replacement = new Option("o", "output", true, "Replacement");
+        final Options options = new Options().addOption("o", "out", false, "Original").addOption(replacement);
+
+        assertSame(replacement, options.getOption("o"));
+        assertSame(replacement, options.getOption("--output"));
+        assertFalse(options.hasLongOption("--out"));
+        assertEquals(Collections.singletonList("output"), options.getMatchingOptions("--ou"));
+        final DefaultParser parser = new DefaultParser();
+        assertEquals("data", parser.parse(options, new String[] { "--ou", "data" }).getOptionValue("o"));
+        assertEquals("data", parser.parse(options, new String[] { "--out", "data" }).getOptionValue("o"));
+        final DefaultParser exact = DefaultParser.builder().setAllowPartialMatching(false).get();
+        assertThrows(UnrecognizedOptionException.class, () -> exact.parse(options, new String[] { "--out", "data" }));
+    }
+
     @ParameterizedTest
     @CsvSource({ "a, along", "a,", ", along" })
     void testReplaceRequiredOptionWithOptional(final String shortName, final String longName) {
@@ -463,6 +523,22 @@ class OptionsTest {
         options.addOption(replacement);
         assertSame(replacement, options.getOption(replacement.getKey()));
         assertEquals(Collections.singletonList("b"), options.getRequiredOptions());
+    }
+
+    @Test
+    void testReregisterOptionAfterLongNameChange() {
+        final Option option = new Option("o", "out", false, "Output");
+        final Options options = new Options().addOption(option);
+        option.setLongOpt("output");
+        options.addOption(option);
+
+        assertFalse(options.hasLongOption("out"));
+        assertSame(option, options.getOption("output"));
+
+        option.setLongOpt(null);
+        options.addOption(option);
+        assertFalse(options.hasLongOption("output"));
+        assertSame(option, options.getOption("o"));
     }
 
     @ParameterizedTest

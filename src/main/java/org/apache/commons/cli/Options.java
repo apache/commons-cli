@@ -85,6 +85,7 @@ public class Options implements Serializable {
      *
      * <p>
      * If the {@link Option#getKey() key} is already registered, the new option determines whether that key is required.
+     * If the replacement changes or drops the long name, this method removes the old name unless another option now owns it.
      * </p>
      *
      * @param opt The option that is to be added.
@@ -93,11 +94,15 @@ public class Options implements Serializable {
     public Options addOption(final Option opt) {
         final String key = opt.getKey();
         final boolean required = opt.isRequired();
-        if (opt.hasLongOpt()) {
-            longOpts.put(opt.getLongOpt(), opt);
-        }
-        if (shortOpts.put(key, opt) != null) {
+        final String longName = opt.hasLongOpt() ? opt.getLongOpt() : null;
+        final Option previous = shortOpts.get(key);
+        if (previous != null) {
+            removeObsoleteLongName(key, previous, longName);
             requiredOpts.remove(key);
+        }
+        shortOpts.put(key, opt);
+        if (longName != null) {
+            longOpts.put(longName, opt);
         }
         if (required) {
             requiredOpts.add(key);
@@ -432,6 +437,27 @@ public class Options implements Serializable {
      */
     List<Option> helpOptions() {
         return new ArrayList<>(shortOpts.values());
+    }
+
+    /**
+     * Removes the previous option's long name while preserving the position of an unchanged name.
+     *
+     * @param key The registered option key.
+     * @param previous The option registered under the key.
+     * @param longName The replacement's long name, or {@code null} if it has none.
+     */
+    private void removeObsoleteLongName(final String key, final Option previous, final String longName) {
+        // For a long-only option, the key records the original name even if the option was renamed.
+        final boolean longOnly = previous.getOpt() == null;
+        final String oldName = longOnly ? key : previous.getLongOpt();
+        if (longOpts.get(oldName) == previous) {
+            if (!oldName.equals(longName)) {
+                longOpts.remove(oldName);
+            }
+        } else if (!longOnly && longOpts.get(longName) != previous) {
+            // A short option's long name may have changed since registration. Find the old mapping by identity.
+            longOpts.values().removeIf(option -> option == previous);
+        }
     }
 
     /**

@@ -85,6 +85,9 @@
       <action type="fix" dev="ggregory" due-to="Gary Gregory">Fix DefaultParser accepting single-letter long aliases in concatenated short options.
         For example, given -a and -q/--e, the parser now rejects -ae and -ea by default. Use -aq or -a --e to select both flags.
         Options subclasses that accept alternate spellings of short names should recognize them in both hasShortOption(String) and getOption(String).</action>
+      <action type="fix" dev="ggregory" due-to="Gary Gregory">Remove obsolete long names when Options.addOption() replaces an option with the same key.
+        For example, after replacing -o/--out with -o/--output, --ou now matches --output unambiguously.
+        DefaultParser still accepts --out as an abbreviation of --output when partial matching is enabled.</action>
       <!-- ADD -->
       <action type="fix" dev="ggregory" due-to="Elric, Gary Gregory">Add AbstractHelpFormatter.printHelp(String, Options).</action>
       <!-- UPDATE -->
