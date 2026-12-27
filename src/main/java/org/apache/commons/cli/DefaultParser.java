@@ -350,7 +350,7 @@ public class DefaultParser implements CommandLineParser {
      * Throws a {@link MissingArgumentException} if the current option didn't receive the number of arguments expected.
      */
     private void checkRequiredArgs() throws ParseException {
-        if (currentOption != null && currentOption.requiresArg() && !isJavaPropertyFlag(currentOption)) {
+        if (currentOptionRequiresArg()) {
             throw new MissingArgumentException(currentOption);
         }
     }
@@ -365,6 +365,15 @@ public class DefaultParser implements CommandLineParser {
         if (!expectedOpts.isEmpty()) {
             throw new MissingOptionException(expectedOpts);
         }
+    }
+
+    /**
+     * Tests whether the current option still requires an argument.
+     *
+     * @return Whether another value is required.
+     */
+    private boolean currentOptionRequiresArg() {
+        return currentOption != null && currentOption.requiresArg() && !isJavaPropertyFlag(currentOption);
     }
 
     /**
@@ -473,8 +482,7 @@ public class DefaultParser implements CommandLineParser {
             final Option option = options.getOption(key);
             if (option.acceptsArg()) {
                 handleOption(option);
-                currentOption.processValue(stripLeadingAndTrailingQuotesDefaultOff(value));
-                currentOption = null;
+                handleValueAfterEqual(value);
             } else {
                 handleUnknownToken(currentToken);
             }
@@ -602,8 +610,7 @@ public class DefaultParser implements CommandLineParser {
                 final Option option = options.getOption(opt);
                 if (option != null && option.acceptsArg()) {
                     handleOption(option);
-                    currentOption.processValue(stripLeadingAndTrailingQuotesDefaultOff(value));
-                    currentOption = null;
+                    handleValueAfterEqual(value);
                 } else {
                     handleUnknownToken(hyphenToken);
                 }
@@ -612,8 +619,7 @@ public class DefaultParser implements CommandLineParser {
                 handleOption(options.getOption(opt.substring(0, 1)));
                 // Preserve quotes around the property key.
                 currentOption.processValue(opt.substring(1));
-                currentOption.processValue(stripLeadingAndTrailingQuotesDefaultOff(value));
-                currentOption = null;
+                handleValueAfterEqual(value);
             } else {
                 // -L=V or -l=V
                 handleLongOptionWithEqual(hyphenToken);
@@ -669,6 +675,18 @@ public class DefaultParser implements CommandLineParser {
         }
         if (nonOptionAction == NonOptionAction.STOP) {
             skipParsing = true;
+        }
+    }
+
+    /**
+     * Processes the value after an equals sign and keeps the option active only if more values are required.
+     *
+     * @param value The value after the equals sign.
+     */
+    private void handleValueAfterEqual(final String value) {
+        currentOption.processValue(stripLeadingAndTrailingQuotesDefaultOff(value));
+        if (!currentOptionRequiresArg()) {
+            currentOption = null;
         }
     }
 

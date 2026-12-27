@@ -57,6 +57,7 @@
       <action type="fix" dev="ggregory" due-to="w15115, Gary Gregory">Preserve the option argument separator when copying an OptionFormatter and honor subsequent separator overrides (#464).</action>
       <action type="fix" dev="ggregory" due-to="w15115, Gary Gregory">Honor DefaultParser.Builder.setStripLeadingAndTrailingQuotes(true) for short option and Java-style property values supplied with an equals sign (#465).</action>
       <action type="fix" dev="ggregory" due-to="Gary Gregory">Fix DefaultParser treating an option with missing arguments as a Java-style property flag based on the first character of its key.</action>
+      <action type="fix" dev="ggregory" due-to="Gary Gregory">Make DefaultParser consume and validate the remaining required arguments when an option value follows an equals sign.</action>
       <!-- ADD -->
       <action type="fix" dev="ggregory" due-to="Elric, Gary Gregory">Add AbstractHelpFormatter.printHelp(String, Options).</action>
       <!-- UPDATE -->
