@@ -55,6 +55,7 @@
       <action type="fix" dev="ggregory" issue="CLI-346" due-to="Ruiqi Dong, Aditya2375, Gary Gregory">Reject distinct options with the same key when adding groups through Options.addOptionGroup(OptionGroup) or Options.addOptions(Options) (#462).</action>
       <action type="fix" dev="ggregory" due-to="w15115, Gary Gregory">Fix a NullPointerException when building a help formatter after calling AbstractHelpFormatter.Builder.setComparator(null) to disable sorting (#463).</action>
       <action type="fix" dev="ggregory" due-to="w15115, Gary Gregory">Preserve the option argument separator when copying an OptionFormatter and honor subsequent separator overrides (#464).</action>
+      <action type="fix" dev="ggregory" due-to="w15115, Gary Gregory">Honor DefaultParser.Builder.setStripLeadingAndTrailingQuotes(true) for short option and Java-style property values supplied with an equals sign (#465).</action>
       <!-- ADD -->
       <action type="fix" dev="ggregory" due-to="Elric, Gary Gregory">Add AbstractHelpFormatter.printHelp(String, Options).</action>
       <!-- UPDATE -->

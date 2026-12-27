@@ -140,13 +140,15 @@ public class DefaultParser implements CommandLineParser {
          * </p>
          * <ul>
          * <li>{@code null} (default) strips quotes from values passed as separate arguments and preserves them in attached values.</li>
-         * <li>{@code true} also strips quotes from attached values such as {@code -o"x"} and {@code --output="x"}, and from property defaults.</li>
+         * <li>{@code true} also strips quotes from property defaults and attached values such as {@code -o"x"}, {@code -o="x"}, {@code --output="x"},
+         * and {@code -Dkey="x"}.</li>
          * <li>{@code false} preserves quotes.</li>
          * </ul>
          *
          * <p>
-         * The parser always preserves quotes in values supplied with an equals sign for single-character short options such as {@code -o="x"} and
-         * Java-style properties such as {@code -Dkey="x"}. These examples assume the quote characters are present in the strings passed to the parser.
+         * In Java-style property assignments, the parser preserves quotes around the key in all three modes.
+         * For example, with quote stripping enabled, {@code -D"key"="x"} produces the key {@code "key"} (including the quotes) and the value {@code x}.
+         * These examples assume the quote characters are present in the strings passed to the parser.
          * </p>
          *
          * @param stripLeadingAndTrailingQuotes The quote-handling policy, or {@code null} for the historical behavior.
@@ -593,7 +595,7 @@ public class DefaultParser implements CommandLineParser {
                 final Option option = options.getOption(opt);
                 if (option != null && option.acceptsArg()) {
                     handleOption(option);
-                    currentOption.processValue(value);
+                    currentOption.processValue(stripLeadingAndTrailingQuotesDefaultOff(value));
                     currentOption = null;
                 } else {
                     handleUnknownToken(hyphenToken);
@@ -601,8 +603,9 @@ public class DefaultParser implements CommandLineParser {
             } else if (isJavaProperty(opt)) {
                 // -SV1=V2 (-Dkey=value)
                 handleOption(options.getOption(opt.substring(0, 1)));
+                // Preserve quotes around the property key.
                 currentOption.processValue(opt.substring(1));
-                currentOption.processValue(value);
+                currentOption.processValue(stripLeadingAndTrailingQuotesDefaultOff(value));
                 currentOption = null;
             } else {
                 // -L=V or -l=V

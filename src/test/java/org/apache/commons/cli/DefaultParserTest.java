@@ -183,6 +183,24 @@ class DefaultParserTest extends AbstractParserTestCase {
         }
     }
 
+    private static Stream<Arguments> quoteHandlingModes(final String value, final String expectedWhenEnabled) {
+        return Stream.of(
+                Arguments.of(null, value, value),
+                Arguments.of(false, value, value),
+                Arguments.of(true, value, expectedWhenEnabled));
+    }
+
+    private static Stream<Arguments> quoteHandlingWithEquals() {
+        return Stream.of(
+                quoteHandlingModes("\"quoted string\"", "quoted string"),
+                quoteHandlingModes("\"\"", ""),
+                quoteHandlingModes("\"a=b\"", "a=b"),
+                quoteHandlingModes("value", "value"),
+                quoteHandlingModes("\"value", "\"value"),
+                quoteHandlingModes("value\"", "value\""),
+                quoteHandlingModes("\"a\"b\"", "\"a\"b\"")).flatMap(cases -> cases);
+    }
+
     private static Stream<Arguments> zeroArgsNonOptionActions() {
         return Stream.of(
                 Arguments.of(DefaultParser.NonOptionAction.IGNORE, true, new String[0]),
@@ -313,6 +331,28 @@ class DefaultParserTest extends AbstractParserTestCase {
         assertNull(combined.getOptionValue("p"));
         assertTrue(combined.hasOption("i"));
         assertTrue(combined.hasOption("x"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({ ", '\"two\"'", "false, '\"two\"'", "true, two" })
+    void testJavaPropertyWithEqualsPreservesQuotedKey(final Boolean strip, final String expected) throws ParseException {
+        options.addOption(Option.builder("D").hasArgs().valueSeparator('=').get());
+        final DefaultParser defaultParser = DefaultParser.builder().setStripLeadingAndTrailingQuotes(strip).get();
+        final CommandLine line = defaultParser.parse(options, new String[] { "-Dkey=one", "-D\"key\"=\"two\"" });
+        final Properties properties = line.getOptionProperties("D");
+        assertEquals(2, properties.size());
+        assertEquals("one", properties.getProperty("key"));
+        assertEquals(expected, properties.getProperty("\"key\""));
+    }
+
+    @ParameterizedTest
+    @MethodSource("quoteHandlingWithEquals")
+    void testJavaPropertyWithEqualsQuoteHandling(final Boolean strip, final String value, final String expected) throws ParseException {
+        options.addOption(Option.builder("D").numberOfArgs(2).valueSeparator('=').get());
+        final DefaultParser defaultParser = DefaultParser.builder().setStripLeadingAndTrailingQuotes(strip).get();
+        final CommandLine line = defaultParser.parse(options, new String[] { "-Dkey=" + value });
+        assertArrayEquals(new String[] { "key", expected }, line.getOptionValues("D"));
+        assertEquals(expected, line.getOptionProperties("D").getProperty("key"));
     }
 
     @Override
@@ -560,6 +600,14 @@ class DefaultParserTest extends AbstractParserTestCase {
     @Test
     @Disabled("Test case handled in the parameterized tests as \"DEFAULT behavior\"")
     void testShortOptionConcatenatedQuoteHandling() throws Exception {
+    }
+
+    @ParameterizedTest
+    @MethodSource("quoteHandlingWithEquals")
+    void testShortOptionWithEqualsQuoteHandling(final Boolean strip, final String value, final String expected) throws ParseException {
+        final DefaultParser defaultParser = DefaultParser.builder().setStripLeadingAndTrailingQuotes(strip).get();
+        final CommandLine line = defaultParser.parse(options, new String[] { "-b=" + value });
+        assertEquals(expected, line.getOptionValue("b"));
     }
 
     @Test
