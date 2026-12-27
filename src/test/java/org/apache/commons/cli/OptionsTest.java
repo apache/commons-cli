@@ -306,6 +306,25 @@ class OptionsTest {
     }
 
     @Test
+    void testFailedReplacementPreservesRequiredOption() {
+        final Option original = Option.builder("x").longOpt("example").required().get();
+        final Options options = new Options().addOption(original);
+        final Option replacement = new Option("x", "example", false, "Replacement") {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            public boolean isRequired() {
+                throw new IllegalStateException();
+            }
+        };
+
+        assertThrows(IllegalStateException.class, () -> options.addOption(replacement));
+        assertSame(original, options.getOption("x"));
+        assertSame(original, options.getOption("example"));
+        assertEquals(Collections.singletonList("x"), options.getRequiredOptions());
+    }
+
+    @Test
     void testGetMatchingOpts() {
         final Options options = new Options();
         OptionBuilder.withLongOpt("version");
@@ -432,6 +451,18 @@ class OptionsTest {
         assertEquals(shortName, options.hasShortOption(name));
         assertEquals(longName, options.hasLongOption(name));
         assertEquals(shortName || longName, options.hasOption(name));
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "a, along", "a,", ", along" })
+    void testReplaceRequiredOptionWithOptional(final String shortName, final String longName) {
+        final Options options = new Options();
+        options.addRequiredOption(shortName, longName, false, "Required");
+        options.addRequiredOption("b", null, false, "Still required");
+        final Option replacement = new Option(shortName, longName, false, "Optional");
+        options.addOption(replacement);
+        assertSame(replacement, options.getOption(replacement.getKey()));
+        assertEquals(Collections.singletonList("b"), options.getRequiredOptions());
     }
 
     @ParameterizedTest

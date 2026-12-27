@@ -60,6 +60,7 @@
       <action type="fix" dev="ggregory" due-to="Gary Gregory">Make DefaultParser consume and validate the remaining required arguments when an option value follows an equals sign.</action>
       <action type="fix" dev="ggregory" due-to="Gary Gregory">Keep CommandLine option group lookups stable when a later parse reuses the same Options.</action>
       <action type="fix" dev="ggregory" due-to="Gary Gregory">Close files opened by the built-in converter if CommandLine.getParsedOptionValues() fails.</action>
+      <action type="fix" dev="ggregory" due-to="Gary Gregory">Prevent MissingOptionException when Options.addOption() replaces a required option with an optional one.</action>
       <!-- ADD -->
       <action type="fix" dev="ggregory" due-to="Elric, Gary Gregory">Add AbstractHelpFormatter.printHelp(String, Options).</action>
       <!-- UPDATE -->

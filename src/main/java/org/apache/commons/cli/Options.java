@@ -83,23 +83,25 @@ public class Options implements Serializable {
     /**
      * Adds an option instance.
      *
+     * <p>
+     * If the {@link Option#getKey() key} is already registered, the new option determines whether that key is required.
+     * </p>
+     *
      * @param opt The option that is to be added.
      * @return The resulting Options instance.
      */
     public Options addOption(final Option opt) {
         final String key = opt.getKey();
-        // add it to the long option list
+        final boolean required = opt.isRequired();
         if (opt.hasLongOpt()) {
             longOpts.put(opt.getLongOpt(), opt);
         }
-        // if the option is required add it to the required list
-        if (opt.isRequired()) {
-            if (requiredOpts.contains(key)) {
-                requiredOpts.remove(requiredOpts.indexOf(key));
-            }
+        if (shortOpts.put(key, opt) != null) {
+            requiredOpts.remove(key);
+        }
+        if (required) {
             requiredOpts.add(key);
         }
-        shortOpts.put(key, opt);
         return this;
     }
 

@@ -744,6 +744,13 @@ public abstract class AbstractParserTestCase {
     }
 
     @Test
+    void testReplaceRequiredOptionWithOptional() throws ParseException {
+        final Options options = new Options().addRequiredOption("x", null, false, "Required").addOption("x", "Optional");
+        assertFalse(parser.parse(options, new String[0]).hasOption("x"));
+        assertTrue(parser.parse(options, new String[] { "-x" }).hasOption("x"));
+    }
+
+    @Test
     void testReuseOptionsTwice() throws Exception {
         final Options options = new Options();
         options.addOption(OptionBuilder.isRequired().create('v'));
