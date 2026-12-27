@@ -27,6 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Properties;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -748,6 +749,19 @@ public abstract class AbstractParserTestCase {
         final Options options = new Options().addRequiredOption("x", null, false, "Required").addOption("x", "Optional");
         assertFalse(parser.parse(options, new String[0]).hasOption("x"));
         assertTrue(parser.parse(options, new String[] { "-x" }).hasOption("x"));
+    }
+
+    @Test
+    void testReregisterRequiredOptionGroup() throws ParseException {
+        final OptionGroup group = new OptionGroup().addOption(new Option("a", "First")).addOption(new Option("b", "Second"));
+        group.setRequired(true);
+        final Options options = new Options().addOptionGroup(group).addOptionGroup(group);
+
+        assertTrue(parser.parse(options, new String[] { "-a" }).hasOption(group));
+        assertTrue(parser.parse(options, new String[] { "-b" }).hasOption(group));
+        final MissingOptionException missing = assertThrows(MissingOptionException.class, () -> parser.parse(options, new String[0]));
+        assertEquals(Collections.singletonList(group), missing.getMissingOptions());
+        assertThrows(AlreadySelectedException.class, () -> parser.parse(options, new String[] { "-a", "-b" }));
     }
 
     @Test

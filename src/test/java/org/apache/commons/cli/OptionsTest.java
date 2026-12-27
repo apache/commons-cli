@@ -607,6 +607,43 @@ class OptionsTest {
         assertSame(option, options.getOption("o"));
     }
 
+    @Test
+    void testReregisterOptionGroupAfterRequiredChange() throws ParseException {
+        final OptionGroup group = new OptionGroup().addOption(new Option("a", "First")).addOption(new Option("b", "Second"));
+        group.setRequired(true);
+        final OptionGroup other = new OptionGroup().addOption(new Option("x", "Other"));
+        other.setRequired(true);
+        final Options options = new Options().addOptionGroup(group).addOptionGroup(other);
+        final DefaultParser parser = new DefaultParser();
+
+        group.setRequired(false);
+        options.addOptionGroup(group);
+        assertEquals(Collections.singletonList(other), options.getRequiredOptions());
+        assertFalse(parser.parse(options, new String[] { "-x" }).hasOption(group));
+        assertThrows(AlreadySelectedException.class, () -> parser.parse(options, new String[] { "-x", "-a", "-b" }));
+
+        group.setRequired(true);
+        options.addOptionGroup(group);
+        assertEquals(Arrays.asList(other, group), options.getRequiredOptions());
+        assertThrows(MissingOptionException.class, () -> parser.parse(options, new String[] { "-x" }));
+        assertTrue(parser.parse(options, new String[] { "-x", "-b" }).hasOption(group));
+    }
+
+    @Test
+    void testReregisterRequiredGroupKeepsOrderAndAddsNewMembers() {
+        final OptionGroup group = new OptionGroup().addOption(new Option("a", "First"));
+        group.setRequired(true);
+        final Options options = new Options().addOptionGroup(group).addRequiredOption("x", null, false, "Other");
+        final Option added = Option.builder("b").required().get();
+        group.addOption(added);
+        options.addOptionGroup(group);
+
+        assertEquals(Arrays.asList(group, "x"), options.getRequiredOptions());
+        assertSame(added, options.getOption("b"));
+        assertSame(group, options.getOptionGroup(added));
+        assertFalse(added.isRequired());
+    }
+
     @ParameterizedTest
     @CsvSource({ "a, along", "a,", ", along" })
     void testRequiredOptionInGroupShouldNotBeInRequiredList(final String shortName, final String longName) {

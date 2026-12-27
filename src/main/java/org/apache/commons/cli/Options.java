@@ -65,9 +65,7 @@ public class Options implements Serializable {
     /** A map of the options with the long key */
     private final Map<String, Option> longOpts = new LinkedHashMap<>();
 
-    /** A map of the required options */
-    // This can contain either a String (addOption) or an OptionGroup (addOptionGroup)
-    // TODO this seems wrong
+    /** Required option keys and option groups in registration order. */
     private final List<Object> requiredOpts = new ArrayList<>();
 
     /** A map of the option groups */
@@ -172,6 +170,7 @@ public class Options implements Serializable {
      *
      * <p>
      * Adding the group makes each member individually optional. If the group is required, the parser requires one of its members.
+     * Adding the same group instance again updates its required status without duplicating the requirement.
      * If several groups share an option instance, the last group added determines which other options are mutually exclusive with it.
      * </p>
      *
@@ -182,7 +181,9 @@ public class Options implements Serializable {
     public Options addOptionGroup(final OptionGroup optionGroup) {
         final Collection<Option> groupOptions = optionGroup.getOptions();
         checkGroupKeys(groupOptions, new HashMap<>());
-        if (optionGroup.isRequired()) {
+        if (!optionGroup.isRequired()) {
+            requiredOpts.removeIf(entry -> entry == optionGroup);
+        } else if (requiredOpts.stream().noneMatch(entry -> entry == optionGroup)) {
             requiredOpts.add(optionGroup);
         }
         groupOptions.forEach(option -> {

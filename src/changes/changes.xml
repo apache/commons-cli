@@ -91,6 +91,8 @@
       <action type="fix" dev="ggregory" due-to="Gary Gregory">Preserve mutual exclusion when Options.addOptions() copies groups that share an option.
         For example, if the source registers groups {-a, -b} and {-a, -c} in that order, the copy now consistently accepts -a -b and rejects -a -c.
         Copying groups also preserves which option a shared long name selects.</action>
+      <action type="fix" dev="ggregory" due-to="Gary Gregory">Prevent a spurious MissingOptionException when Options.addOptionGroup() registers the same
+        required group more than once. Registering the group again also honors changes to its required flag.</action>
       <!-- ADD -->
       <action type="fix" dev="ggregory" due-to="Elric, Gary Gregory">Add AbstractHelpFormatter.printHelp(String, Options).</action>
       <!-- UPDATE -->
