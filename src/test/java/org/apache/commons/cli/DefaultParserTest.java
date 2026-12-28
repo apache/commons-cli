@@ -378,10 +378,13 @@ class DefaultParserTest extends AbstractParserTestCase {
             }
         };
         options.addOption(Option.builder("p").longOpt("pair").numberOfArgs(2).get());
+        options.addOption("i", "input", true, "Input");
         final CommandLine line = parser.parse(options, new String[] { "-PAIR=one", "two" });
 
         assertArrayEquals(new String[] { "one", "two" }, line.getOptionValues("p"));
         assertTrue(line.getArgList().isEmpty());
+        // Overriding getOption alone does not change ordinary long name matching.
+        assertThrows(UnrecognizedOptionException.class, () -> parser.parse(options, new String[] { "-INPUT=one" }));
     }
 
     @Test
@@ -1223,6 +1226,18 @@ class DefaultParserTest extends AbstractParserTestCase {
         assertEquals(expected, line.getOptionValue("b"));
     }
 
+    @Test
+    void testSingleLetterLongAliasDoesNotHideLongerNames() throws ParseException {
+        options.addOption(Option.builder("q").longOpt("e").numberOfArgs(2).valueSeparator('=').get());
+        options.addOption("k", "ekeyboard", true, "Keyboard");
+        final CommandLine line = parser.parse(options, new String[] { "-ekeyboard=us", "-ekey=uk" });
+        assertArrayEquals(new String[] { "us", "uk" }, line.getOptionValues("k"));
+        assertFalse(line.hasOption("q"));
+
+        final DefaultParser exact = DefaultParser.builder().setAllowPartialMatching(false).get();
+        assertThrows(UnrecognizedOptionException.class, () -> exact.parse(options, new String[] { "-ekey=uk" }));
+    }
+
     @ParameterizedTest
     @ValueSource(strings = { "-ae", "-ea" })
     void testSingleLetterLongAliasInConcatenatedOptions(final String token) {
@@ -1239,6 +1254,17 @@ class DefaultParserTest extends AbstractParserTestCase {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = { "-ekey", "-ekey=value" })
+    void testSingleLetterLongAliasIsNotAPropertyPrefix(final String token) throws ParseException {
+        final Option property = Option.builder("q").longOpt("e").numberOfArgs(2).valueSeparator('=').get();
+        options.addOption(property);
+        final UnrecognizedOptionException ex = assertThrows(UnrecognizedOptionException.class, () -> parser.parse(options, new String[] { token }));
+        assertEquals(token, ex.getOption());
+        final CommandLine line = parser.parse(options, new String[] { "-qkey=value" });
+        assertEquals("value", line.getOptionProperties(property).getProperty("key"));
+    }
+
+    @ParameterizedTest
     @MethodSource("singleLetterLongAliasNonOptionActions")
     void testSingleLetterLongAliasNonOptionAction(final DefaultParser.NonOptionAction action, final boolean hasNextOption, final String[] expectedArgs)
             throws ParseException {
@@ -1249,6 +1275,27 @@ class DefaultParserTest extends AbstractParserTestCase {
         assertFalse(line.hasOption("c"));
         assertEquals(hasNextOption, line.hasOption("x"));
         assertArrayEquals(expectedArgs, line.getArgs());
+    }
+
+    @Test
+    void testSingleLetterLongAliasWithEquals() throws ParseException {
+        options.addOption("q", "e", true, "Value");
+        final String token = "-e=arg";
+        final UnrecognizedOptionException ex = assertThrows(UnrecognizedOptionException.class, () -> parser.parse(options, new String[] { token }));
+        assertEquals(token, ex.getOption());
+        final CommandLine line = parser.parse(options, new String[] { "--e=one", "-q=two" });
+        assertArrayEquals(new String[] { "one", "two" }, line.getOptionValues("q"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = { true, false })
+    void testSingleLetterOptionKeyWithAttachedValues(final boolean longOnly) throws ParseException {
+        final Option.Builder builder = longOnly ? Option.builder().longOpt("e") : Option.builder("e");
+        final Option property = builder.numberOfArgs(2).valueSeparator('=').get();
+        options.addOption("q", "e", true, "Alias").addOption(property);
+        final CommandLine line = parser.parse(options, new String[] { "-e=first", "-esecond", "-ethird=value" });
+        assertArrayEquals(new String[] { "first", "second", "third", "value" }, line.getOptionValues(property));
+        assertFalse(line.hasOption("q"));
     }
 
     @ParameterizedTest

@@ -64,8 +64,9 @@ import org.apache.commons.cli.help.OptionFormatter;
  * Read the options from left to right. The first option that takes an argument consumes the rest of the token, if any.
  * After consuming an attached value, the option takes another argument only if it still requires one.</dd>
  * <dt><strong>One hyphen with an equals sign</strong> ({@code -name=value})</dt>
- * <dd>Use the name before the first {@code =}. Try an exact short name, then an exact long name. If neither matches and the first character names
- * an option that accepts two or more values, interpret the token as a Java-style property such as {@code -Dkey=value}.
+ * <dd>Use the name before the first {@code =}. A single character must match an option key.
+ * For longer names, try an exact short name, then an exact long name. If neither matches and the first character is the key of an option
+ * that accepts two or more values, interpret the token as a Java-style property such as {@code -Dkey=value}.
  * Try abbreviations last. They require at least two characters and partial matching must be enabled.</dd>
  * </dl>
  *
@@ -90,6 +91,11 @@ import org.apache.commons.cli.help.OptionFormatter;
  * <td>{@code -input} and {@code --input-file} both take a value.</td>
  * <td>{@code -input=data} or {@code -input data}</td>
  * <td>Both supply {@code data} to {@code -input}. Use {@code --input-file=data} to select the long option.</td>
+ * </tr>
+ * <tr>
+ * <td>{@code -q, --e} takes a value.</td>
+ * <td>{@code -e=arg}</td>
+ * <td>The parser treats {@code -e=arg} as unrecognized. Use {@code -q=arg} or {@code --e=arg}. If {@code --e} has no short name, {@code -e=arg} works.</td>
  * </tr>
  * <tr>
  * <td>{@code -D} takes two values separated by {@code =}. {@code --Dkeyboard} takes one value.</td>
@@ -652,7 +658,7 @@ public class DefaultParser implements CommandLineParser {
                 if (opt != null) {
                     handleOption(options.getMatchedLongOption(opt, Collections.emptyList()));
                     handleAttachedValue(token.substring(opt.length()));
-                } else if (isJavaProperty(token)) {
+                } else if (isJavaPropertyCandidate(token) && options.hasOptionKey(token.substring(0, 1))) {
                     // A short option with an attached value, such as -pone or -Dverbose.
                     handleOption(options.getOption(token.substring(0, 1)));
                     handleAttachedValue(token.substring(1));
@@ -664,10 +670,17 @@ public class DefaultParser implements CommandLineParser {
         } else {
             // equal sign found (-xxx=yyy)
             final String opt = token.substring(0, pos);
-            final boolean propertyCandidate = opt.length() > 1 && isJavaProperty(opt);
-            if (opt.length() == 1 || propertyCandidate || options.hasShortOption(opt)) {
+            final boolean propertyCandidate = opt.length() > 1 && isJavaPropertyCandidate(opt);
+            if (opt.length() == 1 && !options.hasOptionKey(opt)) {
+                handleUnknownToken(hyphenToken);
+            } else if (opt.length() == 1 || propertyCandidate || options.hasShortOption(opt)) {
                 // An exact option name takes precedence over splitting off a property key.
                 final Option exact = options.getOption(opt);
+                if (exact == null && propertyCandidate && !options.hasOptionKey(opt.substring(0, 1))) {
+                    // A long alias cannot start a property, but the full name may abbreviate a longer option.
+                    handleLongOption(hyphenToken);
+                    return;
+                }
                 final Option option = exact == null && propertyCandidate ? options.getOption(opt.substring(0, 1)) : exact;
                 if (option == null || !option.acceptsArg()) {
                     handleUnknownToken(hyphenToken);
@@ -754,13 +767,14 @@ public class DefaultParser implements CommandLineParser {
     }
 
     /**
-     * Tests if the specified token is a Java-like property (-Dkey=value).
+     * Tests whether the first character names an option accepting multiple values. The caller checks that the name is an option key
+     * before using it as a Java-style property prefix.
      *
-     * @param token The command line token to test.
+     * @param token The non-empty name following the hyphen and preceding any equals sign.
+     * @return Whether the first character names an option accepting multiple values.
      */
-    private boolean isJavaProperty(final String token) {
-        final String opt = token.isEmpty() ? null : token.substring(0, 1);
-        final Option option = options.getOption(opt);
+    private boolean isJavaPropertyCandidate(final String token) {
+        final Option option = options.getOption(token.substring(0, 1));
         return option != null && (option.getArgs() >= 2 || option.getArgs() == Option.UNLIMITED_VALUES);
     }
 
