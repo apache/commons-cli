@@ -33,6 +33,7 @@ import org.apache.commons.cli.help.OptionFormatter;
  * Default parser.
  *
  * <p>
+ * With one leading hyphen, an exact short name takes precedence over a long option abbreviation, even when the value follows an equals sign.
  * If one option's long name is another option's short name, two leading hyphens select the long name.
  * For example, given {@code -i, --input} and {@code -input, --config}, {@code --input} selects {@code -i} and {@code -input} selects {@code --config}.
  * </p>
@@ -617,7 +618,7 @@ public class DefaultParser implements CommandLineParser {
             // equal sign found (-xxx=yyy)
             final String opt = token.substring(0, pos);
             final boolean propertyCandidate = opt.length() > 1 && isJavaProperty(opt);
-            if (opt.length() == 1 || propertyCandidate) {
+            if (opt.length() == 1 || propertyCandidate || options.hasShortOption(opt)) {
                 // An exact option name takes precedence over splitting off a property key.
                 final Option exact = options.getOption(opt);
                 final Option option = exact == null && propertyCandidate ? options.getOption(opt.substring(0, 1)) : exact;

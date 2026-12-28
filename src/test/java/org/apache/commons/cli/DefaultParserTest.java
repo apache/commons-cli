@@ -374,6 +374,15 @@ class DefaultParserTest extends AbstractParserTestCase {
     }
 
     @Test
+    void testExactShortFlagRejectsValueForPartialLongOption() throws ParseException {
+        options.addOption("input", "Flag").addOption("p", "input-file", true, "File");
+        final String token = "-input=data";
+        final UnrecognizedOptionException ex = assertThrows(UnrecognizedOptionException.class, () -> parser.parse(options, new String[] { token }));
+        assertEquals(token, ex.getOption());
+        assertEquals("data", parser.parse(options, new String[] { "--input=data" }).getOptionValue("p"));
+    }
+
+    @Test
     void testExactShortOptionPrecedesJavaProperty() throws ParseException {
         options.addOption(Option.builder("D").numberOfArgs(2).valueSeparator('=').get());
         options.addOption("Dkey", true, "Key");
@@ -385,6 +394,29 @@ class DefaultParserTest extends AbstractParserTestCase {
         final CommandLine property = parser.parse(options, new String[] { "-D", "key=value" });
         assertEquals("value", property.getOptionProperties("D").getProperty("key"));
         assertFalse(property.hasOption("Dkey"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = { true, false })
+    void testExactShortOptionPrecedesPartialLongOption(final boolean allowPartialMatching) throws ParseException {
+        options.addOption("input", true, "Input").addOption("p", "input-file", true, "File");
+        final DefaultParser parser = DefaultParser.builder().setAllowPartialMatching(allowPartialMatching).get();
+        final CommandLine line = parser.parse(options, new String[] { "-input", "one", "-input=two" });
+
+        assertArrayEquals(new String[] { "one", "two" }, line.getOptionValues("input"));
+        assertFalse(line.hasOption("p"));
+    }
+
+    @Test
+    void testExactShortOptionWithEqualsRequiresRemainingArguments() throws ParseException {
+        final Option pair = Option.builder("pair").numberOfArgs(2).get();
+        options.addOption(pair);
+        final CommandLine line = parser.parse(options, new String[] { "-pair=one", "two", "tail" });
+
+        assertArrayEquals(new String[] { "one", "two" }, line.getOptionValues(pair));
+        assertArrayEquals(new String[] { "tail" }, line.getArgs());
+        final MissingArgumentException ex = assertThrows(MissingArgumentException.class, () -> parser.parse(options, new String[] { "-pair=one" }));
+        assertEquals(pair, ex.getOption());
     }
 
     @ParameterizedTest
