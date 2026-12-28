@@ -108,6 +108,8 @@
       <action type="fix" dev="ggregory" due-to="Gary Gregory">Make CommandLine.getOptionProperties(String) ignore up to two leading hyphens
         like other name-based lookups. For example, -D and --define now work alongside D and define.
         To look up a long name with a literal leading hyphen such as -define, use ---define. A null name now returns empty properties.</action>
+      <action type="fix" dev="ggregory" due-to="Gary Gregory">Make Options throw IllegalArgumentException when registering an option
+        with neither a short nor a long name. This prevents a later NullPointerException when sorting options for help output.</action>
       <!-- ADD -->
       <action type="fix" dev="ggregory" due-to="Elric, Gary Gregory">Add AbstractHelpFormatter.printHelp(String, Options).</action>
       <!-- UPDATE -->
