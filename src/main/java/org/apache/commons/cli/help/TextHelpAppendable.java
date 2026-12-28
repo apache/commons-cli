@@ -67,12 +67,17 @@ public class TextHelpAppendable extends FilterHelpAppendable {
      *
      * <p>
      * An explicit line break within the width takes precedence. If the remaining text fits, the wrap position is the end of the text. Otherwise, the
-     * method looks for the last whitespace after {@code startPos} up to and including {@code startPos + width}. If none is found, it takes
-     * {@code width - 1} characters, with a minimum of one.
+     * method looks for the last whitespace after {@code startPos} up to and including {@code startPos + width}. If none is found, a hard wrap normally
+     * takes {@code width - 1} UTF-16 code units, with a minimum of one.
+     * </p>
+     *
+     * <p>
+     * If a hard wrap would split a surrogate pair, the pair moves to the next line. If the pair starts the current line, the line includes both code
+     * units even when the available width is one.
      * </p>
      *
      * @param text The text to wrap.
-     * @param width The maximum line width.
+     * @param width The maximum line width in UTF-16 code units.
      * @param startPos The index at which to start wrapping.
      * @return The exclusive end index of the line, which can equal {@code startPos} if the line starts with a break character.
      * @throws IllegalArgumentException if {@code width} is less than one.
@@ -86,7 +91,7 @@ public class TextHelpAppendable extends FilterHelpAppendable {
         final long end = (long) startPos + width;
         // handle case of width > text.
         // the line ends before the max wrap pos or a new line char found
-        int limit = (int) Math.min(end, text.length());
+        final int limit = (int) Math.min(end, text.length());
         for (int idx = startPos; idx < limit; idx++) {
             if (BREAK_CHAR_SET.contains(text.charAt(idx))) {
                 return idx;
@@ -96,16 +101,17 @@ public class TextHelpAppendable extends FilterHelpAppendable {
             return text.length();
         }
 
-        limit = (int) Math.min(end, text.length() - 1);
-        int pos;
-        // look for the last whitespace character before limit
-        for (pos = limit; pos >= startPos; --pos) {
+        for (int pos = limit; pos > startPos; --pos) {
             if (Util.isWhitespace(text.charAt(pos))) {
-                break;
+                return pos;
             }
         }
-        // A hard wrap must consume at least one character, even when the available width is one.
-        return pos > startPos ? pos : Math.max(startPos + 1, limit - 1);
+        final int hardWrap = Math.max(startPos + 1, limit - 1);
+        if (Character.isSurrogatePair(text.charAt(hardWrap - 1), text.charAt(hardWrap))) {
+            // Keep the pair on this line only if moving it would leave the line empty.
+            return hardWrap == startPos + 1 ? hardWrap + 1 : hardWrap - 1;
+        }
+        return hardWrap;
     }
 
     /**
@@ -343,7 +349,12 @@ public class TextHelpAppendable extends FilterHelpAppendable {
             final int workingWidth = wrapPos == 0 ? style.getMaxWidth() : wrappedMaxWidth;
             lastPos = indexOfWrap(columnData, workingWidth, wrapPos);
             final CharSequence working = columnData.subSequence(wrapPos, lastPos);
-            result.add(lpad + style.pad(wrapPos > 0, working));
+            if (wrapPos > 0 && working.length() > workingWidth && style.getAlignment() != TextStyle.Alignment.CENTER) {
+                // Keep the continuation indent when a surrogate pair needs one extra code unit.
+                result.add(lpad + indent + working);
+            } else {
+                result.add(lpad + style.pad(wrapPos > 0, working));
+            }
             wrapPos = Util.indexOfNonWhitespace(columnData, lastPos);
             wrapPos = wrapPos == -1 ? lastPos + 1 : wrapPos;
         }
@@ -455,6 +466,7 @@ public class TextHelpAppendable extends FilterHelpAppendable {
      * <p>
      * The width is checked when wrapping text. Each line needs at least one character of available width. For continuation lines, the available width
      * is the maximum width minus the indent. To wrap at width one, set the {@linkplain #setIndent(int) indent} to zero.
+     * A line may exceed the maximum width by one UTF-16 code unit to keep a surrogate pair together.
      * </p>
      *
      * @param maxWidth The maximum width for the output.

@@ -18,9 +18,11 @@ package org.apache.commons.cli.help;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.io.StringReader;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -43,6 +45,8 @@ import org.junit.jupiter.params.provider.ValueSource;
  */
 final class TextHelpAppendableTest {
 
+    private static final String GRINNING_FACE = new String(Character.toChars(0x1F600));
+
     private static Stream<Arguments> appendListParameters() {
         final int width = TextHelpAppendable.DEFAULT_WIDTH;
         return Stream.of(
@@ -52,6 +56,7 @@ final class TextHelpAppendableTest {
                 Arguments.of(false, width, "a\r\nb", Arrays.asList("  * a", "        b")),
                 Arguments.of(true, width, "a\nlongword", Arrays.asList("  1. a", "        longword")),
                 Arguments.of(false, 8, "ab\ncd", Arrays.asList("  * ab", "        c", "        d")),
+                Arguments.of(false, 8, "a\n" + GRINNING_FACE + "b", Arrays.asList("  * a", "        " + GRINNING_FACE, "        b")),
                 Arguments.of(false, 10, "abc def xy", Arrays.asList("  * abc def", "        xy")),
                 Arguments.of(false, 10, "a\nabc def", Arrays.asList("  * a", "        abc", "        def")));
     }
@@ -330,6 +335,13 @@ final class TextHelpAppendableTest {
         assertEquals(expected, TextHelpAppendable.indexOfWrap("abc", 1, start));
     }
 
+    @ParameterizedTest
+    @CsvSource({ "3, 0, 2", "4, 0, 2", "5, 0, 4", "3, 1, 2", "1, 2, 4", "2, 2, 4" })
+    void testIndexOfWrapPreservesSurrogatePairs(final int width, final int start, final int expected) {
+        final CharSequence text = new StringBuilder("ab").append(GRINNING_FACE).append("cd");
+        assertEquals(expected, TextHelpAppendable.indexOfWrap(text, width, start));
+    }
+
     @Test
     void testindexOfWrapPos() {
         final String testString = "The quick brown fox jumps over\tthe lazy dog";
@@ -488,6 +500,35 @@ final class TextHelpAppendableTest {
         underTest.printWrapped(text);
         actual = IOUtils.readLines(new StringReader(sb.toString()));
         assertEquals(expected, actual, "default format aligned failed");
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "LEFT, 'ab', '   '", "RIGHT, '  ab', '   '", "CENTER, ' ab', ' '" })
+    void testPrintWrappedPreservesAlignmentForSurrogatePair(final TextStyle.Alignment alignment, final String first, final String pad) throws IOException {
+        final TextStyle style = TextStyle.builder().setMaxWidth(4).setIndent(3).setAlignment(alignment).get();
+        underTest.printWrapped("ab" + GRINNING_FACE + "cd", style);
+        assertEquals(String.join(System.lineSeparator(), first, pad + GRINNING_FACE, pad + "c", pad + "d", ""), sb.toString());
+    }
+
+    @Test
+    void testPrintWrappedPreservesSurrogatePairs() throws IOException {
+        underTest.setLeftPad(0);
+        underTest.setMaxWidth(4);
+        underTest.setIndent(0);
+        underTest.printWrapped("ab" + GRINNING_FACE + "cd");
+        assertTrue(StandardCharsets.UTF_8.newEncoder().canEncode(sb));
+        assertEquals(String.join(System.lineSeparator(), "ab", GRINNING_FACE + "cd", ""), sb.toString());
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = { Character.MIN_SUPPLEMENTARY_CODE_POINT, 0x1F600, Character.MAX_CODE_POINT })
+    void testPrintWrappedPreservesSurrogatePairsAtWidthOne(final int codePoint) throws IOException {
+        final String character = new String(Character.toChars(codePoint));
+        underTest.setLeftPad(0);
+        underTest.setMaxWidth(1);
+        underTest.setIndent(0);
+        underTest.printWrapped(character + character + "x");
+        assertEquals(String.join(System.lineSeparator(), character, character, "x", ""), sb.toString());
     }
 
     @ParameterizedTest

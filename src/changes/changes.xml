@@ -99,6 +99,8 @@
         For example, an option configured with type(int.class).converter(Integer::valueOf) now returns an Integer[] instead of throwing ClassCastException.</action>
       <action type="fix" dev="ggregory" due-to="Gary Gregory">Show a shared option only in its last registered group in HelpFormatter usage.
         For example, registering the required group {-a, -b} followed by the optional group {-a, -c} now produces [-a | -c] -b.</action>
+      <action type="fix" dev="ggregory" due-to="Gary Gregory">Prevent TextHelpAppendable from splitting UTF-16 surrogate pairs when wrapping text.
+        A supplementary character stays on one line even when the available width is one.</action>
       <!-- ADD -->
       <action type="fix" dev="ggregory" due-to="Elric, Gary Gregory">Add AbstractHelpFormatter.printHelp(String, Options).</action>
       <!-- UPDATE -->
