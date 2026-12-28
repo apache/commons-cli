@@ -916,6 +916,28 @@ class DefaultParserTest extends AbstractParserTestCase {
         assertTrue(e.getMessage().contains("-d"));
     }
 
+    @ParameterizedTest
+    @ValueSource(ints = { 2, Option.UNLIMITED_VALUES })
+    void testPropertiesAllowAttachedJavaPropertyKeys(final int count) throws ParseException {
+        final Option define = Option.builder("D").numberOfArgs(count).valueSeparator('=').required().get();
+        options.addOption(define);
+        final Properties defaults = new Properties();
+        defaults.setProperty("Dcolor", "blue");
+        defaults.setProperty("Dexpression", "a=b");
+        final DefaultParser defaultParser = new DefaultParser();
+
+        final CommandLine line = defaultParser.parse(options, new String[0], defaults);
+        final Properties values = line.getOptionProperties(define);
+        assertEquals(2, values.size());
+        assertEquals("blue", values.getProperty("color"));
+        assertEquals("a=b", values.getProperty("expression"));
+        assertNull(define.getValues());
+
+        final CommandLine explicit = defaultParser.parse(options, new String[] { "-Dcolor=red" }, defaults);
+        assertArrayEquals(new String[] { "color", "red" }, explicit.getOptionValues(define));
+        assertEquals(values, line.getOptionProperties(define));
+    }
+
     @Test
     void testPropertiesAllowJavaPropertyWithKeyOnly() throws ParseException {
         options.addOption(Option.builder("D").numberOfArgs(2).valueSeparator('=').get());
@@ -957,6 +979,18 @@ class DefaultParserTest extends AbstractParserTestCase {
     }
 
     @Test
+    void testPropertiesExactOptionPrecedesJavaProperty() throws ParseException {
+        options.addOption(Option.builder("D").hasArgs().valueSeparator('=').get());
+        options.addOption("Dmode", true, "Mode");
+        final Properties defaults = new Properties();
+        defaults.setProperty("Dmode", "fast");
+
+        final CommandLine line = new DefaultParser().parse(options, new String[0], defaults);
+        assertEquals("fast", line.getOptionValue("Dmode"));
+        assertFalse(line.hasOption("D"));
+    }
+
+    @Test
     void testPropertiesIgnoreIncompleteDefaultForExplicitOption() throws ParseException {
         final Option pair = Option.builder("p").longOpt("pair").numberOfArgs(2).valueSeparator(',').get();
         options.addOption(pair);
@@ -965,6 +999,32 @@ class DefaultParserTest extends AbstractParserTestCase {
 
         final CommandLine line = new DefaultParser().parse(options, new String[] { "-p", "one", "two" }, properties);
         assertArrayEquals(new String[] { "one", "two" }, line.getOptionValues(pair));
+    }
+
+    @Test
+    void testPropertiesJavaPropertyOptionGroup() throws ParseException {
+        final OptionGroup group = new OptionGroup().addOption(Option.builder("D").numberOfArgs(2).valueSeparator('=').get())
+                .addOption(new Option("q", "Quiet"));
+        group.setRequired(true);
+        options.addOptionGroup(group);
+        final Properties defaults = new Properties();
+        defaults.setProperty("Done", "1");
+        defaults.setProperty("Dtwo", "2");
+        final DefaultParser defaultParser = new DefaultParser();
+
+        assertEquals(2, defaultParser.parse(options, new String[0], defaults).getOptionProperties("D").size());
+        assertFalse(defaultParser.parse(options, new String[] { "-q" }, defaults).hasOption("D"));
+    }
+
+    @Test
+    void testPropertiesPreferExactDefaultToAttachedKeys() throws ParseException {
+        options.addOption(Option.builder("D").longOpt("define").numberOfArgs(2).valueSeparator('=').get());
+        final Properties defaults = new Properties();
+        defaults.setProperty("Dcolor", "blue");
+        defaults.setProperty("define", "color=green");
+
+        final CommandLine line = new DefaultParser().parse(options, new String[0], defaults);
+        assertArrayEquals(new String[] { "color", "green" }, line.getOptionValues("D"));
     }
 
     @Test
@@ -992,6 +1052,19 @@ class DefaultParserTest extends AbstractParserTestCase {
         final MissingArgumentException ex = assertThrows(MissingArgumentException.class, () -> new DefaultParser().parse(options, new String[0], properties));
         assertEquals(pair, ex.getOption());
         assertArrayEquals(new String[] { "preset" }, pair.getValues());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "", "bname", "pname", "Lname", "Tname", "unknown" })
+    void testPropertiesRejectUnrelatedPrefixes(final String name) {
+        options.addOption(Option.builder("p").numberOfArgs(2).valueSeparator(',').get());
+        options.addOption(Option.builder().longOpt("L").hasArgs().valueSeparator('=').get());
+        options.addOption(Option.builder("T").numberOfArgs(3).valueSeparator('=').get());
+        final Properties defaults = new Properties();
+        defaults.setProperty(name, "value");
+        final DefaultParser defaultParser = new DefaultParser();
+        final UnrecognizedOptionException ex = assertThrows(UnrecognizedOptionException.class, () -> defaultParser.parse(options, new String[0], defaults));
+        assertEquals(name, ex.getOption());
     }
 
     @ParameterizedTest

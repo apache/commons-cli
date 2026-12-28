@@ -21,7 +21,9 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Enumeration;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Properties;
 import java.util.function.Consumer;
@@ -448,6 +450,25 @@ public class DefaultParser implements CommandLineParser {
     }
 
     /**
+     * Gets the short option for a property name such as {@code Dcolor} when there is no exact match.
+     *
+     * @param name The property name.
+     * @return The option accepting key-value pairs.
+     * @throws UnrecognizedOptionException if the name does not identify a Java-style property.
+     */
+    private Option getPropertyOption(final String name) throws UnrecognizedOptionException {
+        if (name.length() > 1) {
+            final String prefix = name.substring(0, 1);
+            final Option option = options.getOption(prefix);
+            if (option != null && options.hasShortOption(prefix) && option.getValueSeparator() == Char.EQUAL
+                    && (option.getArgs() == 2 || option.getArgs() == Option.UNLIMITED_VALUES)) {
+                return option;
+            }
+        }
+        throw new UnrecognizedOptionException("Default option wasn't defined", name);
+    }
+
+    /**
      * Processes an attached value and keeps the option active only if more values are required.
      *
      * @param value The attached value.
@@ -541,11 +562,13 @@ public class DefaultParser implements CommandLineParser {
         if (properties == null) {
             return;
         }
+        final Map<Option, List<String>> attachedKeys = new LinkedHashMap<>();
         for (final Enumeration<?> e = properties.propertyNames(); e.hasMoreElements();) {
             final String option = e.nextElement().toString();
             final Option opt = options.getOption(option);
             if (opt == null) {
-                throw new UnrecognizedOptionException("Default option wasn't defined", option);
+                attachedKeys.computeIfAbsent(getPropertyOption(option), key -> new ArrayList<>()).add(option);
+                continue;
             }
             // if the option is part of a group, check if another option of the group has been selected
             final OptionGroup optionGroup = options.getOptionGroup(opt);
@@ -567,6 +590,23 @@ public class DefaultParser implements CommandLineParser {
                 }
                 currentOption = null;
             }
+        }
+        // Apply attached keys together so one default does not suppress the others for the same option.
+        for (final Map.Entry<Option, List<String>> entry : attachedKeys.entrySet()) {
+            final Option opt = entry.getKey();
+            final OptionGroup group = options.getOptionGroup(opt);
+            if (cmd.hasOption(opt) || group != null && group.isSelected()) {
+                continue;
+            }
+            for (final String name : entry.getValue()) {
+                handleOption(opt);
+                if (!currentOption.isValuesEmpty()) {
+                    break;
+                }
+                // The key and value are already separate. Keep any '=' characters in the value.
+                Collections.addAll(currentOption.getValuesList(), name.substring(1), stripLeadingAndTrailingQuotesDefaultOff(properties.getProperty(name)));
+            }
+            currentOption = null;
         }
     }
 
@@ -797,6 +837,11 @@ public class DefaultParser implements CommandLineParser {
      * A value from {@code properties} is only used for an option that is not on the command line and has no value yet. Property values are added to the
      * returned {@link CommandLine} without changing the values of the registered options. After processing any value separator, the parser throws
      * {@link MissingArgumentException} if the option still requires an argument.
+     * </p>
+     *
+     * <p>
+     * For a short option such as {@code D} that accepts key-value pairs separated by {@code =}, a property named {@code Dcolor} supplies the key
+     * {@code color} and the property's value. Exact option names take precedence over these attached keys.
      * </p>
      *
      * @param options         The specified Options.
