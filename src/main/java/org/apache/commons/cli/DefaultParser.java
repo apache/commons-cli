@@ -30,22 +30,92 @@ import java.util.function.Supplier;
 import org.apache.commons.cli.help.OptionFormatter;
 
 /**
- * Default parser.
+ * Parses command-line arguments according to the supplied {@link Options}.
+ *
+ * <h2 id="option-matching-and-precedence">Option matching and precedence</h2>
  *
  * <p>
- * With one leading hyphen, an exact short name takes precedence over a long option abbreviation, even when the value follows an equals sign.
- * If one option's long name is another option's short name, two leading hyphens select the long name.
- * For example, given {@code -i, --input} and {@code -input, --config}, {@code --input} selects {@code -i} and {@code -input} selects {@code --config}.
+ * The parser reads tokens from left to right. While processing options, it consumes the marker {@code --} and stops looking for options.
+ * Once option processing stops, whether because of the marker or {@link NonOptionAction#STOP}, the parser adds all subsequent tokens,
+ * including {@code --}, to the {@linkplain CommandLine#getArgList() argument list}.
  * </p>
  *
  * <p>
- * In a token such as {@code -Dkey=value}, an exact option name {@code Dkey} takes precedence over a Java-style property for {@code -D}.
- * A partial match for a longer option name leaves the property interpretation unchanged.
+ * An option awaiting a value consumes the next token if it does not look like an option or if it is a negative number.
+ * For example, {@code -n -1} gives {@code -n} the value {@code -1} even if {@code -1} is also a flag.
+ * A lone {@code -} is an ordinary argument unless an option consumes it as a value.
  * </p>
  *
  * <p>
+ * An {@linkplain Option#getKey() option key} is the short name, or the long name if the option has no short name.
+ * When matching long names, the parser tries an exact match first. If none exists and {@linkplain Builder#setAllowPartialMatching(boolean) partial matching}
+ * is enabled (the default), the parser accepts a unique abbreviation or throws {@link AmbiguousOptionException} if several long names match.
+ * </p>
+ *
+ * <dl>
+ * <dt><strong>Two hyphens</strong> ({@code --name} or {@code --name=value})</dt>
+ * <dd>Match only long names, even if another option has the same short name.</dd>
+ * <dt><strong>One hyphen without an equals sign</strong> ({@code -name})</dt>
+ * <dd>Try the exact option key first. A single character must match a key. For longer names, try a long name or abbreviation next.
+ * If neither matches, try a long option with an attached value, such as {@code -Xmx512m}. Choose the longest prefix after the hyphen that names a long
+ * option accepting a value. The prefix must contain at least two characters. This works even with partial matching disabled.
+ * Finally, try a short option with an attached value or {@linkplain #handleConcatenatedOptions(String) concatenated short options}.
+ * Read the options from left to right. The first option that takes an argument consumes the rest of the token, if any.</dd>
+ * <dt><strong>One hyphen with an equals sign</strong> ({@code -name=value})</dt>
+ * <dd>Use the name before the first {@code =}. Try an exact short name, then an exact long name. If neither matches and the first character names
+ * an option that accepts two or more values, interpret the token as a Java-style property such as {@code -Dkey=value}.
+ * Try abbreviations last. They require at least two characters and partial matching must be enabled.</dd>
+ * </dl>
+ *
+ * <p>
+ * If the matched option is a flag, the parser treats the entire token containing {@code =} as unrecognized.
  * If the values before the first equals sign already fill a short option's argument limit, the last value includes the equals sign and the remaining text.
  * For example, if {@code -p} takes two comma-separated values, {@code -pone,two=three} supplies {@code one} and {@code two=three}.
+ * </p>
+ *
+ * <table class="striped">
+ * <caption>Examples with partial matching enabled unless otherwise stated</caption>
+ * <thead>
+ * <tr><th scope="col">Options</th><th scope="col">Command line</th><th scope="col">Result</th></tr>
+ * </thead>
+ * <tbody>
+ * <tr>
+ * <td>{@code -i, --input} and {@code -input, --config} are flags.</td>
+ * <td>{@code --input} or {@code -input}</td>
+ * <td>{@code --input} selects {@code -i}. {@code -input} selects {@code --config}.</td>
+ * </tr>
+ * <tr>
+ * <td>{@code -input} and {@code --input-file} both take a value.</td>
+ * <td>{@code -input=data} or {@code -input data}</td>
+ * <td>Both supply {@code data} to {@code -input}. Use {@code --input-file=data} to select the long option.</td>
+ * </tr>
+ * <tr>
+ * <td>{@code -D} takes two values separated by {@code =}. {@code --Dkeyboard} takes one value.</td>
+ * <td>{@code -Dkey=us} or {@code -Dkey us}</td>
+ * <td>{@code -Dkey=us} sets the property {@code key} to {@code us}. {@code -Dkey us} supplies {@code us} to {@code --Dkeyboard}.</td>
+ * </tr>
+ * <tr>
+ * <td>{@code -d, --debug} and {@code -e, --extract} are flags.</td>
+ * <td>{@code -de}</td>
+ * <td>With partial matching enabled, {@code -de} selects {@code --debug}. With it disabled, {@code -de} selects both {@code -d} and {@code -e}.</td>
+ * </tr>
+ * <tr>
+ * <td>{@code --ab} takes a value. {@code -a}, {@code -b} and {@code -x} are flags.</td>
+ * <td>{@code -abx}</td>
+ * <td>{@code --ab} receives {@code x} even with partial matching disabled. Use {@code -a -b -x} to select all three flags.</td>
+ * </tr>
+ * </tbody>
+ * </table>
+ *
+ * <p>
+ * By default, the parser throws {@link UnrecognizedOptionException} for an unrecognized option and keeps ordinary arguments.
+ * {@link NonOptionAction} controls how the parser handles these tokens.
+ * </p>
+ *
+ * <p>
+ * After processing the command line, the parser applies defaults from the {@link Properties} passed to
+ * {@link #parse(Options, Properties, NonOptionAction, String[])}. An explicit option or a selection in its option group takes precedence over a default.
+ * A default cannot supply a missing argument to an option already on the command line.
  * </p>
  *
  * @since 1.3
@@ -66,6 +136,7 @@ public class DefaultParser implements CommandLineParser {
      * }</pre>
      *
      * @since 1.5.0
+     * @see <a href="DefaultParser.html#option-matching-and-precedence">Option matching and precedence</a>
      */
     public static final class Builder implements Supplier<DefaultParser> {
 
@@ -113,25 +184,16 @@ public class DefaultParser implements CommandLineParser {
         }
 
         /**
-         * Sets if partial matching of long options is supported.
-         * <p>
-         * By "partial matching" we mean that given the following code:
-         * </p>
+         * Sets whether the parser accepts unambiguous abbreviations of long option names.
          *
-         * <pre>{@code
-         * final Options options = new Options();
-         * options.addOption(new Option("d", "debug", false, "Turn on debug."));
-         * options.addOption(new Option("e", "extract", false, "Turn on extract."));
-         * options.addOption(new Option("o", "option", true, "Turn on option with argument."));
-         * }</pre>
          * <p>
-         * If "partial matching" is turned on, {@code -de} only matches the {@code "debug"} option. However, with "partial matching" disabled, {@code -de} would
-         * enable both {@code debug} as well as {@code extract}.
+         * Partial matching is enabled by default. Disabling it still allows a complete long name with an attached value, such as {@code -Xmx512m}.
          * </p>
          *
          * @param allowPartialMatching whether to allow partial matching of long options.
          * @return {@code this} instance.
          * @since 1.5.0
+         * @see <a href="DefaultParser.html#option-matching-and-precedence">Option matching and precedence</a>
          */
         public Builder setAllowPartialMatching(final boolean allowPartialMatching) {
             this.allowPartialMatching = allowPartialMatching;
@@ -318,20 +380,8 @@ public class DefaultParser implements CommandLineParser {
 
     /**
      * Creates a new DefaultParser instance with partial matching enabled.
-     * <p>
-     * By "partial matching" we mean that given the following code:
-     * </p>
      *
-     * <pre>{@code
-     * final Options options = new Options();
-     * options.addOption(new Option("d", "debug", false, "Turn on debug."));
-     * options.addOption(new Option("e", "extract", false, "Turn on extract."));
-     * options.addOption(new Option("o", "option", true, "Turn on option with argument."));
-     * }
-     * </pre>
-     *
-     * with "partial matching" turned on, {@code -de} only matches the {@code "debug"} option. However, with "partial matching" disabled, {@code -de} would
-     * enable both {@code debug} as well as {@code extract} options.
+     * @see <a href="#option-matching-and-precedence">Option matching and precedence</a>
      */
     public DefaultParser() {
         this.allowPartialMatching = true;
@@ -340,24 +390,10 @@ public class DefaultParser implements CommandLineParser {
     }
 
     /**
-     * Create a new DefaultParser instance with the specified partial matching policy.
-     * <p>
-     * By "partial matching" we mean that given the following code:
-     * </p>
+     * Creates a new DefaultParser instance with the specified partial matching policy.
      *
-     * <pre>{@code
-     * final Options options = new Options();
-     * options.addOption(new Option("d", "debug", false, "Turn on debug."));
-     * options.addOption(new Option("e", "extract", false, "Turn on extract."));
-     * options.addOption(new Option("o", "option", true, "Turn on option with argument."));
-     * }
-     * </pre>
-     * <p>
-     * with "partial matching" turned on, {@code -de} only matches the {@code "debug"} option. However, with "partial matching" disabled, {@code -de} would
-     * enable both {@code debug} as well as {@code extract} options.
-     * </p>
-     *
-     * @param allowPartialMatching if partial matching of long options shall be enabled.
+     * @param allowPartialMatching whether to accept unambiguous abbreviations of long option names.
+     * @see <a href="#option-matching-and-precedence">Option matching and precedence</a>
      */
     public DefaultParser(final boolean allowPartialMatching) {
         this.allowPartialMatching = allowPartialMatching;

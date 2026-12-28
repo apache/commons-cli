@@ -189,21 +189,12 @@ CommandLine cmd = parser.parse(options, args);</code></pre>
     // print the date
 }</code></pre>
         <p>
-          <em>Note</em>
-        </p>
-        <p>
-          As of version 1.5, the
-          <code>DefaultParser</code>'s constructor now has an override with
-          the signature <code>DefaultParser(final boolean allowPartialMatching)</code>.
-          Given the following code:
-          <code>final Options options = new Options();
-options.addOption(new Option("d", "debug", false, "Turn on debug."));
-options.addOption(new Option("e", "extract", false, "Turn on extract."));
-options.addOption(new Option("o", "option", true, "Turn on option with argument."));</code>
-          we define "partial matching" as <code>-de</code> only matching the
-          <code>"debug"</code> option. We can consequently, now, turn this off and have
-          <code>-de</code> match both the <code>debug</code> option as well as the
-          <code>extract</code> option.
+          By default, <code>DefaultParser</code> accepts unambiguous abbreviations of long option names.
+          For example, given the flags <code>-d, --debug</code> and <code>-e, --extract</code>,
+          <code>-de</code> selects <code>--debug</code>. Use <code>new DefaultParser(false)</code>
+          to disable partial matching so that <code>-de</code> selects both flags.
+          See <a href="org/apache/commons/cli/DefaultParser.html#option-matching-and-precedence">Option matching and precedence</a>
+          for the matching rules and examples of how hyphens and equals signs affect parsing.
         </p>
       </section>
       <section>
