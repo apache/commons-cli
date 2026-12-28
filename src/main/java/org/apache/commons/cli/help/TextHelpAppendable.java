@@ -143,18 +143,16 @@ public class TextHelpAppendable extends FilterHelpAppendable {
     }
 
     /**
-     * Adjusts the table format.
+     * Adjusts column widths to fit the table on the page.
+     *
      * <p>
-     * Given the width of the page and the size of the table attempt to resize the columns to fit the page width if necessary. Adjustments are made as follows:
+     * Each column starts wide enough for its header and longest cell. Its minimum width is at least the header length, or one if the header is empty
+     * and any cell contains text. A larger configured minimum takes precedence.
      * </p>
-     * <ul>
-     * <li>The minimum size for a column may not be smaller than the length of the column header</li>
-     * <li>The maximum size is set to the maximum of the length of the header or the longest line length.</li>
-     * <li>If the total size of the columns is greater than the page wight, adjust the size of VARIABLE columns to attempt reduce the width to the maximum
-     * size.</li>
-     * </ul>
+     *
      * <p>
-     * Note: it is possible for the size of the columns to exceed the declared page width. In this case the table will extend beyond the desired page width.
+     * If the table is too wide, scalable columns shrink proportionally down to their minimum widths. The table can exceed the page width when fixed
+     * columns, padding, and minimum widths require more space. The continuation indent in each populated column leaves room for at least one character.
      * </p>
      *
      * @param table The table to adjust.
@@ -176,6 +174,9 @@ public class TextHelpAppendable extends FilterHelpAppendable {
             }
             for (final List<String> row : table.rows()) {
                 final String cell = row.get(i);
+                if (builder.getMinWidth() == 0 && !cell.isEmpty()) {
+                    builder.setMinWidth(1);
+                }
                 if (cell.length() > builder.getMaxWidth()) {
                     builder.setMaxWidth(cell.length());
                 }
@@ -203,10 +204,15 @@ public class TextHelpAppendable extends FilterHelpAppendable {
                 }
             }
         }
-        // regenerate the styles
         final List<TextStyle> styles = new ArrayList<>();
-        // adjust by removing the padding as it was not accounted for above.
-        styleBuilders.forEach(builder -> styles.add(builder.get()));
+        for (final TextStyle.Builder builder : styleBuilders) {
+            // An explicit line break can require a continuation even when the column was not resized.
+            final int width = builder.getMaxWidth();
+            if (width > 0 && builder.getIndent() >= width) {
+                builder.setIndent(width - 1);
+            }
+            styles.add(builder.get());
+        }
         return TableDefinition.from(table.caption(), styles, table.headers(), table.rows());
     }
 

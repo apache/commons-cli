@@ -87,6 +87,19 @@ final class TextHelpAppendableTest {
     }
 
     @Test
+    void testAdjustTableFormatMinimumWidthsWhenShrinking() {
+        underTest.setMaxWidth(2);
+        final TextStyle minimum = TextStyle.builder().setMinWidth(3).get();
+        final TableDefinition table = TableDefinition.from(null, Arrays.asList(TextStyle.DEFAULT, TextStyle.DEFAULT, minimum, TextStyle.DEFAULT),
+                Arrays.asList("", "", "", "Value"), Collections.singletonList(Arrays.asList("", "*", "text", "longer value")));
+        final List<TextStyle> styles = underTest.adjustTableFormat(table).columnTextStyles();
+        assertEquals(0, styles.get(0).getMaxWidth(), "An empty column needs no space");
+        assertEquals(1, styles.get(1).getMaxWidth(), "A populated column needs space for text");
+        assertEquals(3, styles.get(2).getMaxWidth(), "Preserve the configured minimum");
+        assertEquals(5, styles.get(3).getMaxWidth(), "Preserve the header width");
+    }
+
+    @Test
     void testAppend() throws IOException {
         final char c = (char) 0x1F44D;
         underTest.append(c);
@@ -288,6 +301,40 @@ final class TextHelpAppendableTest {
         sb.append("Existing output");
         underTest.appendTable(null);
         assertEquals("Existing output", sb.toString());
+    }
+
+    @Test
+    void testAppendTableWithBlankHeaderAndNarrowColumn() throws IOException {
+        underTest.setMaxWidth(12);
+        final TableDefinition table = TableDefinition.from(null, Arrays.asList(TextStyle.DEFAULT, TextStyle.DEFAULT), Arrays.asList("", "Value"),
+                Collections.singletonList(Arrays.asList("*", "a reasonably long value")));
+        underTest.appendTable(table);
+        assertEquals(String.join(System.lineSeparator(), "     Value   ", " *a          ", "  reasonably ", "  long value ", "", ""), sb.toString());
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "true, 4, 3", "false, 3, 4" })
+    void testAppendTableWithIndentAtLeastAsWideAsColumn(final boolean scalable, final int width, final int indent) throws IOException {
+        underTest.setLeftPad(0);
+        underTest.setMaxWidth(width);
+        final TextStyle style = TextStyle.builder().setScalable(scalable).setIndent(indent).get();
+        final TableDefinition table = TableDefinition.from(null, Arrays.asList(style, TextStyle.DEFAULT), Arrays.asList("", "H"),
+                Collections.singletonList(Arrays.asList("a\nb", "x")));
+        underTest.appendTable(table);
+        assertEquals(String.join(System.lineSeparator(), "   H", "a  x", "  b ", "", ""), sb.toString());
+        assertEquals(indent, style.getIndent());
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = { 1, 2 })
+    void testAppendTableWithNoSpaceAfterFixedColumn(final int width) throws IOException {
+        underTest.setMaxWidth(width);
+        final TextStyle fixed = TextStyle.builder().setScalable(false).get();
+        final TextStyle indented = TextStyle.builder().setIndent(2).get();
+        final TableDefinition table = TableDefinition.from(null, Arrays.asList(fixed, indented), Arrays.asList("Id", ""),
+                Arrays.asList(Arrays.asList("1", ""), Arrays.asList("2", "abc")));
+        underTest.appendTable(table);
+        assertEquals(String.join(System.lineSeparator(), " Id ", " 1  ", " 2 a", "   b", "   c", "", ""), sb.toString());
     }
 
     @ParameterizedTest
