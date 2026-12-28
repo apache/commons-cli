@@ -1052,6 +1052,24 @@ public class CommandLine implements Serializable {
     }
 
     /**
+     * Tests whether the resolved option is present, passing the first parsed copy to the deprecation handler when applicable.
+     *
+     * @param option The option resolved from a property name.
+     * @return Whether the command line contains the option.
+     */
+    boolean hasParsedOption(final Option option) {
+        final int index = options.indexOf(option);
+        if (index < 0) {
+            return false;
+        }
+        final Option parsed = options.get(index);
+        if (parsed.isDeprecated()) {
+            handleDeprecated(parsed);
+        }
+        return true;
+    }
+
+    /**
      * Returns an iterator over the Option members of CommandLine.
      *
      * @return An {@code Iterator} over the processed {@link Option} members of this {@link CommandLine}.

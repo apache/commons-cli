@@ -115,6 +115,8 @@
         was enabled and failed otherwise. Use --input-file=data to select the long option explicitly.</action>
       <action type="fix" dev="ggregory" due-to="Gary Gregory">Preserve literal leading hyphens when DefaultParser resolves abbreviated long options.
         For example, ---mo now matches ---mode without throwing NullPointerException or selecting --mode.</action>
+      <action type="fix" dev="ggregory" due-to="Gary Gregory">Prevent DefaultParser from skipping a property default when another option shares its name.
+        Given -i/--input and -input/--config, the property input now supplies a default for --config even when -i is present.</action>
       <!-- ADD -->
       <action type="fix" dev="ggregory" due-to="Elric, Gary Gregory">Add AbstractHelpFormatter.printHelp(String, Options).</action>
       <!-- UPDATE -->

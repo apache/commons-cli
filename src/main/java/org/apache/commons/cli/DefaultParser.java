@@ -115,7 +115,10 @@ import org.apache.commons.cli.help.OptionFormatter;
  *
  * <p>
  * After processing the command line, the parser applies defaults from the {@link Properties} passed to
- * {@link #parse(Options, Properties, NonOptionAction, String[])}. An explicit option or a selection in its option group takes precedence over a default.
+ * {@link #parse(Options, Properties, NonOptionAction, String[])}. The parser resolves each property name with {@link Options#getOption(String)}.
+ * The parser skips a default if the resolved option or another member of its group is already present.
+ * For example, given {@code -i, --input} and {@code -input, --config}, the property {@code input} supplies a default for {@code --config}
+ * even when {@code -i} is present.
  * A default cannot supply a missing argument to an option already on the command line.
  * </p>
  *
@@ -583,28 +586,27 @@ public class DefaultParser implements CommandLineParser {
             return;
         }
         for (final Enumeration<?> e = properties.propertyNames(); e.hasMoreElements();) {
-            final String option = e.nextElement().toString();
-            final Option opt = options.getOption(option);
-            if (opt == null) {
-                throw new UnrecognizedOptionException("Default option wasn't defined", option);
+            final String name = e.nextElement().toString();
+            final Option option = options.getOption(name);
+            if (option == null) {
+                throw new UnrecognizedOptionException("Default option wasn't defined", name);
             }
             // if the option is part of a group, check if another option of the group has been selected
-            final OptionGroup optionGroup = options.getOptionGroup(opt);
+            final OptionGroup optionGroup = options.getOptionGroup(option);
             final boolean selected = optionGroup != null && optionGroup.isSelected();
-            if (!cmd.hasOption(option) && !selected) {
-                // get the value from the properties
-                final String value = properties.getProperty(option);
-                if (opt.hasArg()) {
+            if (!cmd.hasParsedOption(option) && !selected) {
+                final String value = properties.getProperty(name);
+                if (option.hasArg()) {
                     // add the value to the copy of the option in the CommandLine, not to the option registered in Options,
                     // and keep a value the option already has
-                    handleOption(opt);
+                    handleOption(option);
                     if (currentOption.isValuesEmpty()) {
                         currentOption.processValue(stripLeadingAndTrailingQuotesDefaultOff(value));
                     }
                     checkRequiredArgs();
                 } else if ("yes".equalsIgnoreCase(value) || "true".equalsIgnoreCase(value) || "1".equalsIgnoreCase(value)) {
                     // only add the option to the CommandLine if the value is yes, true or 1
-                    handleOption(opt);
+                    handleOption(option);
                 }
                 currentOption = null;
             }

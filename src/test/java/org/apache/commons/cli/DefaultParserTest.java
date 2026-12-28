@@ -21,9 +21,11 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -987,6 +989,44 @@ class DefaultParserTest extends AbstractParserTestCase {
     }
 
     @Test
+    void testPropertiesApplyToFlagWithOverlappingName() throws ParseException {
+        options.addOption("v", "verbose", false, "Verbose").addOption("verbose", "trace", false, "Trace");
+        final Properties properties = new Properties();
+        properties.setProperty("verbose", "true");
+
+        final CommandLine line = new DefaultParser().parse(options, new String[] { "-v" }, properties);
+        assertTrue(line.hasOption("v"));
+        assertTrue(line.hasOption("trace"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "-i", "--input" })
+    void testPropertiesApplyToRequiredOptionWithOverlappingName(final String token) throws ParseException {
+        final Option input = Option.builder("i").longOpt("input").hasArg().get();
+        final Option config = Option.builder("input").longOpt("config").hasArg().required().get();
+        options.addOption(input).addOption(config);
+        final Properties properties = new Properties();
+        properties.setProperty("input", "default-config");
+
+        final CommandLine line = new DefaultParser().parse(options, new String[] { token, "data" }, properties);
+        assertEquals("data", line.getOptionValue(input));
+        assertEquals("default-config", line.getOptionValue(config));
+    }
+
+    @Test
+    void testPropertiesCheckDeprecatedOptionUsingParsedCopy() throws ParseException {
+        options.addOption(Option.builder("o").longOpt("output").hasArg().deprecated().get());
+        final Properties properties = new Properties();
+        properties.setProperty("output", "fallback");
+        final List<Option> warnings = new ArrayList<>();
+        final DefaultParser parser = DefaultParser.builder().setDeprecatedHandler(warnings::add).get();
+
+        final CommandLine line = parser.parse(options, new String[] { "-o", "explicit" }, properties);
+        assertEquals(1, warnings.size());
+        assertSame(line.getOptions()[0], warnings.get(0));
+    }
+
+    @Test
     void testPropertiesDoNotChangeRegisteredOption() throws ParseException {
         final Options options = new Options();
         options.addOption(Option.builder("o").hasArg().get());
@@ -1014,6 +1054,16 @@ class DefaultParserTest extends AbstractParserTestCase {
         final Properties expected = new Properties();
         expected.setProperty("key2", "value2");
         assertEquals(expected, cmd.getOptionProperties("D"));
+    }
+
+    @Test
+    void testPropertiesHonorCaseInsensitiveLookupForExplicitOption() throws ParseException {
+        final Options options = new CaseInsensitiveOptions().addOption("o", "output", true, "Output");
+        final Properties properties = new Properties();
+        properties.setProperty("OUTPUT", "fallback");
+
+        final CommandLine line = new DefaultParser().parse(options, new String[] { "-o", "explicit" }, properties);
+        assertArrayEquals(new String[] { "explicit" }, line.getOptionValues("o"));
     }
 
     @Test
