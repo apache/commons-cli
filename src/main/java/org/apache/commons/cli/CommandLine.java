@@ -31,6 +31,7 @@ import java.util.Objects;
 import java.util.Properties;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 /**
  * Represents list of arguments parsed against a {@link Options} descriptor.
@@ -348,22 +349,25 @@ public class CommandLine implements Serializable {
     }
 
     /**
-     * Gets the map of values associated to the option. This is convenient for options specifying Java properties like
-     * <code>-Dparam1=value1
-     * -Dparam2=value2</code>. The first argument of the option is the key, and the 2nd argument is the value. If the option
-     * has only one argument ({@code -Dfoo}) it is considered as a boolean flag and the value is {@code "true"}.
+     * Gets the properties from all occurrences matching the given short or long option name.
      *
-     * @param optionName name of the option.
-     * @return The Properties mapped by the option, never {@code null} even if the option doesn't exists.
+     * <p>
+     * The lookup ignores up to two leading hyphens. For example, if {@code -D} has the long name {@code define}, then {@code D}, {@code -D},
+     * {@code define}, and {@code --define} all match the same option.
+     * </p>
+     *
+     * <p>
+     * Each occurrence supplies key-value pairs such as {@code -Dfoo=bar}. An unpaired final key such as {@code -Dverbose} has the value {@code "true"}.
+     * If a key occurs more than once, the last value wins.
+     * </p>
+     *
+     * @param optionName The short or long name of the option, or {@code null}.
+     * @return The collected properties, empty if the name is {@code null} or no properties match.
      * @since 1.2
      */
     public Properties getOptionProperties(final String optionName) {
         final Properties props = new Properties();
-        options.forEach(option -> {
-            if (optionName.equals(option.getOpt()) || optionName.equals(option.getLongOpt())) {
-                processPropertiesFromValues(props, option.getValuesList());
-            }
-        });
+        matchingOptions(optionName).forEachOrdered(option -> processPropertiesFromValues(props, option.getValuesList()));
         return props;
     }
 
@@ -1057,6 +1061,20 @@ public class CommandLine implements Serializable {
     }
 
     /**
+     * Finds all processed options matching a short or long name in command-line order.
+     *
+     * @param optionName The option name, optionally prefixed with one or two hyphens, or {@code null}.
+     * @return The matching options, or an empty stream for a {@code null} name.
+     */
+    private Stream<Option> matchingOptions(final String optionName) {
+        final String name = Util.stripLeadingHyphens(optionName);
+        if (name == null) {
+            return Stream.empty();
+        }
+        return options.stream().filter(option -> name.equals(option.getOpt()) || name.equals(option.getLongOpt()));
+    }
+
+    /**
      * Parses a list of values as properties.  All odd numbered values are property keys
      * and even numbered values are property values.  If there are an odd number of values
      * the last value is assumed to be a boolean with a value of "true".
@@ -1088,19 +1106,13 @@ public class CommandLine implements Serializable {
     }
 
     /**
-     * Retrieves the option object given the long or short option as a String
+     * Finds the first processed option matching a short or long name.
      *
-     * @param optionName short or long name of the option, may be null.
-     * @return Canonicalized option.
+     * @param optionName The option name, optionally prefixed with one or two hyphens, or {@code null}.
+     * @return The first matching option, or {@code null} if none matches.
      */
     private Option resolveOption(final String optionName) {
-        final String actual = Util.stripLeadingHyphens(optionName);
-        if (actual != null) {
-            return options.stream()
-                    .filter(opt -> actual.equals(opt.getOpt()) || actual.equals(opt.getLongOpt()))
-                    .findFirst().orElse(null);
-        }
-        return null;
+        return matchingOptions(optionName).findFirst().orElse(null);
     }
 
     /**

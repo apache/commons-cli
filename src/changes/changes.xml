@@ -105,6 +105,9 @@
         or continuation indentation leaves no room for text in a populated column.</action>
       <action type="fix" dev="ggregory" due-to="Gary Gregory">Treat the Unicode line separator (U+2028) and paragraph separator (U+2029) as explicit
         line breaks in TextHelpAppendable, even when the text fits on one line.</action>
+      <action type="fix" dev="ggregory" due-to="Gary Gregory">Make CommandLine.getOptionProperties(String) ignore up to two leading hyphens
+        like other name-based lookups. For example, -D and --define now work alongside D and define.
+        To look up a long name with a literal leading hyphen such as -define, use ---define. A null name now returns empty properties.</action>
       <!-- ADD -->
       <action type="fix" dev="ggregory" due-to="Elric, Gary Gregory">Add AbstractHelpFormatter.printHelp(String, Options).</action>
       <!-- UPDATE -->

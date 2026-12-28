@@ -47,6 +47,8 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class CommandLineTest {
 
@@ -389,6 +391,55 @@ class CommandLineTest {
         assertEquals("value4", props.getProperty("param4"), "property 4");
 
         assertEquals("bar", cl.getOptionProperties("property").getProperty("foo"), "property with long format");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "D", "-D", "--D", "define", "-define", "--define" })
+    void testGetOptionPropertiesByName(final String name) throws ParseException {
+        final Option property = Option.builder("D").longOpt("define").numberOfArgs(2).valueSeparator('=').get();
+        final String[] args = { "-Dcolor=red", "-Dverbose", "--define", "foo=bar", "-Dcolor=blue" };
+        final CommandLine line = new DefaultParser().parse(new Options().addOption(property), args);
+
+        final Properties expected = new Properties();
+        expected.setProperty("color", "blue");
+        expected.setProperty("verbose", "true");
+        expected.setProperty("foo", "bar");
+        assertEquals(expected, line.getOptionProperties(name));
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = { "-", "--", "--def", "---define" })
+    void testGetOptionPropertiesForMissingName(final String name) throws ParseException {
+        final Option property = Option.builder().longOpt("define").numberOfArgs(2).valueSeparator('=').get();
+        final CommandLine line = new DefaultParser().parse(new Options().addOption(property), new String[] { "--define", "foo=bar" });
+        assertTrue(line.getOptionProperties(name).isEmpty());
+    }
+
+    @Test
+    void testGetOptionPropertiesWithLeadingHyphenInLongName() throws ParseException {
+        final Option property = Option.builder("D").longOpt("-define").numberOfArgs(2).valueSeparator('=').get();
+        final CommandLine line = new DefaultParser().parse(new Options().addOption(property), new String[] { "-Dfoo=bar" });
+        assertEquals("bar", line.getOptionProperties("---define").getProperty("foo"));
+        assertTrue(line.getOptionProperties("-define").isEmpty());
+    }
+
+    @Test
+    void testGetOptionPropertiesWithMatchingShortAndLongNames() throws ParseException {
+        final Option first = Option.builder("D").longOpt("define").numberOfArgs(2).valueSeparator('=').get();
+        final Option second = Option.builder("define").numberOfArgs(2).valueSeparator('=').get();
+        final Options options = new Options().addOption(first).addOption(second);
+        final CommandLine line = new DefaultParser().parse(options, new String[] { "-Dfoo=bar", "-define", "color=red" });
+
+        final Properties expected = new Properties();
+        expected.setProperty("foo", "bar");
+        assertEquals(expected, line.getOptionProperties(first));
+        assertEquals(expected, line.getOptionProperties("-D"));
+        assertArrayEquals(new String[] { "foo", "bar" }, line.getOptionValues("--define"));
+
+        expected.setProperty("color", "red");
+        assertEquals(expected, line.getOptionProperties("define"));
+        assertEquals(expected, line.getOptionProperties("--define"));
     }
 
     @Test
