@@ -103,6 +103,8 @@
         A supplementary character stays on one line even when the available width is one.</action>
       <action type="fix" dev="ggregory" due-to="Gary Gregory">Prevent TextHelpAppendable from throwing IllegalArgumentException when table resizing
         or continuation indentation leaves no room for text in a populated column.</action>
+      <action type="fix" dev="ggregory" due-to="Gary Gregory">Treat the Unicode line separator (U+2028) and paragraph separator (U+2029) as explicit
+        line breaks in TextHelpAppendable, even when the text fits on one line.</action>
       <!-- ADD -->
       <action type="fix" dev="ggregory" due-to="Elric, Gary Gregory">Add AbstractHelpFormatter.printHelp(String, Options).</action>
       <!-- UPDATE -->

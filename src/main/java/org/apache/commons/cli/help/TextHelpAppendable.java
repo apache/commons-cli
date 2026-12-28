@@ -52,13 +52,14 @@ public class TextHelpAppendable extends FilterHelpAppendable {
     /** The set of characters that are breaks in text. */
     // @formatter:off
     private static final Set<Character> BREAK_CHAR_SET = Collections.unmodifiableSet(new HashSet<>(Arrays.asList('\t', '\n', '\f', '\r',
-            (char) Character.LINE_SEPARATOR,
-            (char) Character.PARAGRAPH_SEPARATOR,
             '\u000b', // VERTICAL TABULATION.
+            Util.SHIFT_OUT,
             '\u001c', // FILE SEPARATOR.
             '\u001d', // GROUP SEPARATOR.
             '\u001e', // RECORD SEPARATOR.
-            '\u001f' // UNIT SEPARATOR.
+            '\u001f', // UNIT SEPARATOR.
+            '\u2028', // LINE SEPARATOR.
+            '\u2029' // PARAGRAPH SEPARATOR.
     )));
     // @formatter:on
 
@@ -66,9 +67,9 @@ public class TextHelpAppendable extends FilterHelpAppendable {
      * Finds the next wrap position in the text starting at {@code startPos}.
      *
      * <p>
-     * An explicit line break within the width takes precedence. If the remaining text fits, the wrap position is the end of the text. Otherwise, the
-     * method looks for the last whitespace after {@code startPos} up to and including {@code startPos + width}. If none is found, a hard wrap normally
-     * takes {@code width - 1} UTF-16 code units, with a minimum of one.
+     * An explicit line break within the width takes precedence, including the Unicode line separator (U+2028) and paragraph separator (U+2029).
+     * If the remaining text fits, the wrap position is the end of the text. Otherwise, the method looks for the last whitespace after {@code startPos}
+     * up to and including {@code startPos + width}. If none is found, a hard wrap normally takes {@code width - 1} UTF-16 code units, with a minimum of one.
      * </p>
      *
      * <p>

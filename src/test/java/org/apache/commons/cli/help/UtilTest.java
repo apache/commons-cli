@@ -37,14 +37,15 @@ class UtilTest {
         final List<Arguments> lst = new ArrayList<>();
         // @formatter:off
         final char[] whitespace = {' ', '\t', '\n', '\f', '\r',
-                Character.SPACE_SEPARATOR,
-                Character.LINE_SEPARATOR,
-                Character.PARAGRAPH_SEPARATOR,
                 '\u000B', // VERTICAL TABULATION.
+                '\u000E', // SHIFT OUT (legacy break).
                 '\u001C', // FILE SEPARATOR.
                 '\u001D', // GROUP SEPARATOR.
                 '\u001E', // RECORD SEPARATOR.
                 '\u001F', // UNIT SEPARATOR.
+                '\u2003', // EM SPACE.
+                '\u2028', // LINE SEPARATOR.
+                '\u2029', // PARAGRAPH SEPARATOR.
         };
         // @formatter:on
         final char[] nonBreakingSpace = { '\u00A0', '\u2007', '\u202F' };

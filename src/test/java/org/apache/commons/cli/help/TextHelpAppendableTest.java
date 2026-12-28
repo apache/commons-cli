@@ -389,6 +389,13 @@ final class TextHelpAppendableTest {
         assertEquals(expected, TextHelpAppendable.indexOfWrap(text, width, start));
     }
 
+    @ParameterizedTest
+    @ValueSource(chars = { '\r', '\u000e', '\u2028', '\u2029' })
+    void testIndexOfWrapRecognizesExplicitBreaksWhenTextFits(final char separator) {
+        final String text = "a" + separator + "b";
+        assertEquals(1, TextHelpAppendable.indexOfWrap(text, TextHelpAppendable.DEFAULT_WIDTH, 0));
+    }
+
     @Test
     void testindexOfWrapPos() {
         final String testString = "The quick brown fox jumps over\tthe lazy dog";
@@ -472,10 +479,10 @@ final class TextHelpAppendableTest {
         assertEquals(Arrays.asList(first, second, third), new ArrayList<>(underTest.makeColumnQueue("abc", style)));
     }
 
-    @Test
-    void testMakeColumnQueueWithMultipleTrailingLineBreaks() {
-        // this test should work with any n>1 multiple trailing characters from TestHelpAppendable.BREAK_CHAR_SET.
-        final String text = "Header\t" + (char) Character.PARAGRAPH_SEPARATOR;
+    @ParameterizedTest
+    @ValueSource(chars = { '\u000e', '\u2028', '\u2029' })
+    void testMakeColumnQueueWithMultipleTrailingLineBreaks(final char separator) {
+        final String text = "Header\t" + separator;
         final TextStyle.Builder styleBuilder = TextStyle.builder().setMaxWidth(10).setIndent(0).setLeftPad(0);
 
         final Queue<String> expected = new LinkedList<>();
@@ -595,6 +602,14 @@ final class TextHelpAppendableTest {
         underTest.setMaxWidth(width);
         underTest.setIndent(indent);
         assertThrows(IllegalArgumentException.class, () -> underTest.printWrapped("abc"));
+    }
+
+    @Test
+    void testPrintWrappedWithUnicodeSeparators() throws IOException {
+        underTest.setLeftPad(0);
+        underTest.setIndent(2);
+        underTest.printWrapped("a\u2028b\u2029c");
+        assertEquals(String.join(System.lineSeparator(), "a", "  b", "  c", ""), sb.toString());
     }
 
     @Test
