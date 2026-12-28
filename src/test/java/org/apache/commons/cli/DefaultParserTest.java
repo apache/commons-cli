@@ -760,6 +760,34 @@ class DefaultParserTest extends AbstractParserTestCase {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = { "---mo one", "---mo=one" })
+    void testLongOptionWithLeadingHyphen(final String input) throws ParseException {
+        options.addOption("x", "-mode", true, "Literal hyphen");
+        final CommandLine line = parser.parse(options, input.split(" "));
+        assertEquals("one", line.getOptionValue("x"));
+        assertTrue(line.getArgList().isEmpty());
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "-mode, ---MO", "--mode, ----MO" })
+    void testLongOptionWithLeadingHyphensKeepsDistinctNames(final String longName, final String abbreviation) throws ParseException {
+        final Option literal = Option.builder().longOpt(longName).hasArg().get();
+        final Options options = new CaseInsensitiveOptions().addOption(literal).addOption("m", "mode", true, "Plain name");
+        final CommandLine line = parser.parse(options, new String[] { abbreviation + "=one", "--mo=two" });
+
+        assertEquals("one", line.getOptionValue(literal));
+        assertEquals("two", line.getOptionValue("m"));
+    }
+
+    @Test
+    void testLongOptionWithLeadingHyphenWithoutPartialMatching() throws ParseException {
+        options.addOption("x", "-mode", true, "Literal hyphen");
+        final DefaultParser parser = DefaultParser.builder().setAllowPartialMatching(false).get();
+        assertEquals("one", parser.parse(options, new String[] { "---mode=one" }).getOptionValue("x"));
+        assertThrows(UnrecognizedOptionException.class, () -> parser.parse(options, new String[] { "---mo=one" }));
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = { "-flagx", "-flagxy" })
     void testLongOptionWithoutArgumentDoesNotMatchPrefix(final String token) throws ParseException {
         options.addOption(Option.builder("p").hasArg().get());

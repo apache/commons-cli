@@ -54,7 +54,8 @@ import org.apache.commons.cli.help.OptionFormatter;
  *
  * <dl>
  * <dt><strong>Two hyphens</strong> ({@code --name} or {@code --name=value})</dt>
- * <dd>Match only long names, even if another option has the same short name.</dd>
+ * <dd>Match only long names, even if another option has the same short name. Any additional leading hyphens belong to the name.
+ * For example, {@code ---mo} can abbreviate {@code ---mode} when the long name is {@code -mode}.</dd>
  * <dt><strong>One hyphen without an equals sign</strong> ({@code -name})</dt>
  * <dd>Try the exact option key first. A single character must match a key. For longer names, try a long name or abbreviation next.
  * If neither matches, try a long option with an attached value, such as {@code -Xmx512m}. Choose the longest prefix after the hyphen that names a long
@@ -548,7 +549,10 @@ public class DefaultParser implements CommandLineParser {
         } else if (matches.size() > 1) {
             throw new AmbiguousOptionException(name, matches);
         } else {
-            option = options.getMatchedLongOption(matches.get(0), matches);
+            final String match = matches.get(0);
+            // Restore the prefix only when lookup would strip a hyphen from the matched name.
+            final String lookup = match.startsWith(OptionFormatter.DEFAULT_OPT_PREFIX) ? OptionFormatter.DEFAULT_LONG_OPT_PREFIX + match : match;
+            option = options.getMatchedLongOption(lookup, matches);
         }
         if (pos != -1 && !option.acceptsArg()) {
             handleUnknownToken(currentToken);
