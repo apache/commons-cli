@@ -61,7 +61,8 @@ import org.apache.commons.cli.help.OptionFormatter;
  * If neither matches, try a long option with an attached value, such as {@code -Xmx512m}. Choose the longest prefix after the hyphen that names a long
  * option accepting a value. The prefix must contain at least two characters. This works even with partial matching disabled.
  * Finally, try a short option with an attached value or {@linkplain #handleConcatenatedOptions(String) concatenated short options}.
- * Read the options from left to right. The first option that takes an argument consumes the rest of the token, if any.</dd>
+ * Read the options from left to right. The first option that takes an argument consumes the rest of the token, if any.
+ * After consuming an attached value, the option takes another argument only if it still requires one.</dd>
  * <dt><strong>One hyphen with an equals sign</strong> ({@code -name=value})</dt>
  * <dd>Use the name before the first {@code =}. Try an exact short name, then an exact long name. If neither matches and the first character names
  * an option that accepts two or more values, interpret the token as a Java-style property such as {@code -Dkey=value}.
@@ -104,6 +105,11 @@ import org.apache.commons.cli.help.OptionFormatter;
  * <td>{@code --ab} takes a value. {@code -a}, {@code -b} and {@code -x} are flags.</td>
  * <td>{@code -abx}</td>
  * <td>{@code --ab} receives {@code x} even with partial matching disabled. Use {@code -a -b -x} to select all three flags.</td>
+ * </tr>
+ * <tr>
+ * <td>{@code -a} is a flag. {@code -u} accepts unlimited values.</td>
+ * <td>{@code -auone tail} or {@code -au one tail}</td>
+ * <td>{@code -auone tail} leaves {@code tail} as a positional argument. Use {@code -au one tail} to pass both values to {@code -u}.</td>
  * </tr>
  * </tbody>
  * </table>
@@ -524,8 +530,7 @@ public class DefaultParser implements CommandLineParser {
             }
             handleOption(options.getOption(ch));
             if (currentOption != null && token.length() != i + 1) {
-                // add the trail as an argument of the option
-                currentOption.processValue(stripLeadingAndTrailingQuotesDefaultOff(token.substring(i + 1)));
+                handleAttachedValue(token.substring(i + 1));
                 break;
             }
         }

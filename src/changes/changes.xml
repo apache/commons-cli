@@ -117,6 +117,9 @@
         For example, ---mo now matches ---mode without throwing NullPointerException or selecting --mode.</action>
       <action type="fix" dev="ggregory" due-to="Gary Gregory">Prevent DefaultParser from skipping a property default when another option shares its name.
         Given -i/--input and -input/--config, the property input now supplies a default for --config even when -i is present.</action>
+      <action type="fix" dev="ggregory" due-to="Gary Gregory">Make DefaultParser preserve positional arguments after attached values in short option clusters.
+        Given a flag -a and an option -u accepting unlimited values, -auone tail now leaves "tail" as a positional argument, just like -a -uone tail.
+        Previously -u consumed both values. Use -au one tail to supply both values to -u.</action>
       <!-- ADD -->
       <action type="fix" dev="ggregory" due-to="Elric, Gary Gregory">Add AbstractHelpFormatter.printHelp(String, Options).</action>
       <!-- UPDATE -->
