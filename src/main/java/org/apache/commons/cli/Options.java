@@ -59,6 +59,21 @@ public class Options implements Serializable {
         }
     }
 
+    /**
+     * Gets the option key for registration.
+     *
+     * @param option The option to register.
+     * @return The short name or, for a long-only option, the long name.
+     * @throws IllegalArgumentException if the key is {@code null}.
+     */
+    private static String requireKey(final Option option) {
+        final String key = option.getKey();
+        if (key == null) {
+            throw new IllegalArgumentException("An option must have a short or long name.");
+        }
+        return key;
+    }
+
     /** Maps each option's {@link Option#getKey() key} to the option. */
     private final Map<String, Option> shortOpts = new LinkedHashMap<>();
 
@@ -88,9 +103,10 @@ public class Options implements Serializable {
      *
      * @param opt The option that is to be added.
      * @return The resulting Options instance.
+     * @throws IllegalArgumentException if the option has neither a short nor a long name.
      */
     public Options addOption(final Option opt) {
-        final String key = opt.getKey();
+        final String key = requireKey(opt);
         final boolean required = opt.isRequired();
         final String longName = opt.hasLongOpt() ? opt.getLongOpt() : null;
         final Option previous = shortOpts.get(key);
@@ -118,7 +134,7 @@ public class Options implements Serializable {
      * @param hasArg flag signaling if an argument is required after this option.
      * @param description Self-documenting description.
      * @return The resulting Options instance.
-     * @throws IllegalArgumentException if the short name is empty or contains an invalid character.
+     * @throws IllegalArgumentException if the short name is {@code null}, empty, or contains an invalid character.
      */
     public Options addOption(final String opt, final boolean hasArg, final String description) {
         addOption(opt, null, hasArg, description);
@@ -134,7 +150,7 @@ public class Options implements Serializable {
      * @param opt Short single-character name of the option.
      * @param description Self-documenting description.
      * @return The resulting Options instance.
-     * @throws IllegalArgumentException if the short name is empty or contains an invalid character.
+     * @throws IllegalArgumentException if the short name is {@code null}, empty, or contains an invalid character.
      * @since 1.3
      */
     public Options addOption(final String opt, final String description) {
@@ -153,7 +169,7 @@ public class Options implements Serializable {
      * @param hasArg flag signaling if an argument is required after this option.
      * @param description Self-documenting description.
      * @return The resulting Options instance.
-     * @throws IllegalArgumentException if the short name is empty or either name contains an invalid character.
+     * @throws IllegalArgumentException if both names are {@code null}, the short name is empty, or either name contains an invalid character.
      */
     public Options addOption(final String opt, final String longOpt, final boolean hasArg, final String description) {
         addOption(new Option(opt, longOpt, hasArg, description));
@@ -176,7 +192,7 @@ public class Options implements Serializable {
      *
      * @param optionGroup The option group to add.
      * @return The resulting Options instance.
-     * @throws IllegalArgumentException if a group member shares its key with a different {@link Option} instance in the group or in this collection.
+     * @throws IllegalArgumentException if a member has no key or shares its key with a different {@link Option} instance in the group or this collection.
      */
     public Options addOptionGroup(final OptionGroup optionGroup) {
         final Collection<Option> groupOptions = optionGroup.getOptions();
@@ -200,9 +216,9 @@ public class Options implements Serializable {
      * Adds the options and option groups from the specified collection.
      *
      * <p>
-     * Before copying any options, this method checks that each incoming group member's {@link Option#getKey() key} identifies a single {@link Option}
-     * instance across both collections and all incoming groups. It then adds the options one at a time, rejecting keys that match an existing short or
-     * long name.
+     * Before copying any options, this method checks that every incoming option has a {@link Option#getKey() key} and that each group member's key
+     * identifies a single {@link Option} instance across both collections and all incoming groups. It then adds the options one at a time, rejecting
+     * keys that match an existing short or long name.
      * </p>
      *
      * <p>
@@ -212,17 +228,18 @@ public class Options implements Serializable {
      *
      * @param options The options to add.
      * @return The resulting Options instance.
-     * @throws IllegalArgumentException if an incoming option key already names an option in this collection or a group member's key identifies a different
-     *         {@link Option} instance.
+     * @throws IllegalArgumentException if an incoming option has no key, its key already names an option in this collection, or a group member's key
+     *         identifies a different {@link Option} instance.
      * @since 1.7.0
      */
     public Options addOptions(final Options options) {
         final Collection<Option> incoming = options.getOptions();
         final Collection<OptionGroup> groups = options.getOptionGroups();
-        if (!groups.isEmpty()) {
-            final Map<String, Option> members = new HashMap<>();
-            groups.forEach(group -> checkGroupKeys(group.getOptions(), members));
-            incoming.forEach(option -> checkDuplicateKey(option, members.get(option.getKey())));
+        final Map<String, Option> members = new HashMap<>();
+        groups.forEach(group -> checkGroupKeys(group.getOptions(), members));
+        for (final Option option : incoming) {
+            final String key = requireKey(option);
+            checkDuplicateKey(option, members.get(key));
         }
         incoming.forEach(opt -> {
             if (hasOption(opt.getKey())) {
@@ -256,7 +273,7 @@ public class Options implements Serializable {
      * @param hasArg flag signaling if an argument is required after this option.
      * @param description Self-documenting description.
      * @return The resulting Options instance.
-     * @throws IllegalArgumentException if the short name is empty or either name contains an invalid character.
+     * @throws IllegalArgumentException if both names are {@code null}, the short name is empty, or either name contains an invalid character.
      * @since 1.4
      */
     public Options addRequiredOption(final String opt, final String longOpt, final boolean hasArg, final String description) {
@@ -271,11 +288,11 @@ public class Options implements Serializable {
      *
      * @param groupOptions The members of the group to check.
      * @param members The incoming group members indexed by key, updated as each member is checked.
-     * @throws IllegalArgumentException if a key identifies different option instances.
+     * @throws IllegalArgumentException if a group member has no key or a key identifies different option instances.
      */
     private void checkGroupKeys(final Collection<Option> groupOptions, final Map<String, Option> members) {
         for (final Option member : groupOptions) {
-            final String key = member.getKey();
+            final String key = requireKey(member);
             checkDuplicateKey(member, shortOpts.get(key));
             checkDuplicateKey(member, members.putIfAbsent(key, member));
         }

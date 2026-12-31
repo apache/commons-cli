@@ -24,6 +24,9 @@ import java.util.Arrays;
  */
 final class Util {
 
+    /** Retained as a line break and whitespace for compatibility with earlier help output. */
+    static final char SHIFT_OUT = '\u000e';
+
     /**
      * A special value for index not found.
      */
@@ -72,12 +75,13 @@ final class Util {
     }
 
     /**
-     * Works around https://bugs.java.com/bugdatabase/view_bug?bug_id=8341522
+     * Tests whether the help formatter treats a character as whitespace.
      *
-     * Affected Version: 8, 11, 17, 21, 24.
+     * @param c The character to test.
+     * @return Whether the character is Java whitespace or {@link #SHIFT_OUT}.
      */
     static boolean isWhitespace(final char c) {
-        return Character.isWhitespace(c) || Character.PARAGRAPH_SEPARATOR == c;
+        return Character.isWhitespace(c) || c == SHIFT_OUT;
     }
 
     /**

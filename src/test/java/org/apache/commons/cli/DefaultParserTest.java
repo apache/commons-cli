@@ -21,9 +21,11 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -305,6 +307,15 @@ class DefaultParserTest extends AbstractParserTestCase {
     }
 
     @Test
+    void testConcatenatedShortOptionWithoutAttachedValueAcceptsMultipleArguments() throws ParseException {
+        options.addOption(Option.builder("u").hasArgs().get());
+        final CommandLine line = parser.parse(options, new String[] { "-au", "one", "tail" });
+        assertTrue(line.hasOption("a"));
+        assertArrayEquals(new String[] { "one", "tail" }, line.getOptionValues("u"));
+        assertTrue(line.getArgList().isEmpty());
+    }
+
+    @Test
     void testDeprecated() throws ParseException {
         final Set<Option> handler = new HashSet<>();
         parser = DefaultParser.builder().setDeprecatedHandler(handler::add).build();
@@ -367,10 +378,22 @@ class DefaultParserTest extends AbstractParserTestCase {
             }
         };
         options.addOption(Option.builder("p").longOpt("pair").numberOfArgs(2).get());
+        options.addOption("i", "input", true, "Input");
         final CommandLine line = parser.parse(options, new String[] { "-PAIR=one", "two" });
 
         assertArrayEquals(new String[] { "one", "two" }, line.getOptionValues("p"));
         assertTrue(line.getArgList().isEmpty());
+        // Overriding getOption alone does not change ordinary long name matching.
+        assertThrows(UnrecognizedOptionException.class, () -> parser.parse(options, new String[] { "-INPUT=one" }));
+    }
+
+    @Test
+    void testExactShortFlagRejectsValueForPartialLongOption() throws ParseException {
+        options.addOption("input", "Flag").addOption("p", "input-file", true, "File");
+        final String token = "-input=data";
+        final UnrecognizedOptionException ex = assertThrows(UnrecognizedOptionException.class, () -> parser.parse(options, new String[] { token }));
+        assertEquals(token, ex.getOption());
+        assertEquals("data", parser.parse(options, new String[] { "--input=data" }).getOptionValue("p"));
     }
 
     @Test
@@ -385,6 +408,29 @@ class DefaultParserTest extends AbstractParserTestCase {
         final CommandLine property = parser.parse(options, new String[] { "-D", "key=value" });
         assertEquals("value", property.getOptionProperties("D").getProperty("key"));
         assertFalse(property.hasOption("Dkey"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = { true, false })
+    void testExactShortOptionPrecedesPartialLongOption(final boolean allowPartialMatching) throws ParseException {
+        options.addOption("input", true, "Input").addOption("p", "input-file", true, "File");
+        final DefaultParser parser = DefaultParser.builder().setAllowPartialMatching(allowPartialMatching).get();
+        final CommandLine line = parser.parse(options, new String[] { "-input", "one", "-input=two" });
+
+        assertArrayEquals(new String[] { "one", "two" }, line.getOptionValues("input"));
+        assertFalse(line.hasOption("p"));
+    }
+
+    @Test
+    void testExactShortOptionWithEqualsRequiresRemainingArguments() throws ParseException {
+        final Option pair = Option.builder("pair").numberOfArgs(2).get();
+        options.addOption(pair);
+        final CommandLine line = parser.parse(options, new String[] { "-pair=one", "two", "tail" });
+
+        assertArrayEquals(new String[] { "one", "two" }, line.getOptionValues(pair));
+        assertArrayEquals(new String[] { "tail" }, line.getArgs());
+        final MissingArgumentException ex = assertThrows(MissingArgumentException.class, () -> parser.parse(options, new String[] { "-pair=one" }));
+        assertEquals(pair, ex.getOption());
     }
 
     @ParameterizedTest
@@ -412,7 +458,7 @@ class DefaultParserTest extends AbstractParserTestCase {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = { "--pair=one", "-pair=one", "-x=one", "-xone" })
+    @ValueSource(strings = { "--pair=one", "-pair=one", "-x=one", "-xone", "-axone" })
     void testFixedArgumentCountWithAttachedValue(final String token) throws ParseException {
         final Option pair = Option.builder("x").longOpt("pair").numberOfArgs(2).get();
         options.addOption(pair);
@@ -422,7 +468,7 @@ class DefaultParserTest extends AbstractParserTestCase {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = { "--pair=one", "-pair=one", "-x=one", "-xone" })
+    @ValueSource(strings = { "--pair=one", "-pair=one", "-x=one", "-xone", "-axone" })
     void testFixedArgumentCountWithAttachedValueMissingArgument(final String token) {
         final Option pair = Option.builder("x").longOpt("pair").numberOfArgs(2).get();
         options.addOption(pair);
@@ -454,10 +500,11 @@ class DefaultParserTest extends AbstractParserTestCase {
         assertEquals("us", line.getOptionValue("k"));
     }
 
-    @Test
-    void testJavaPropertyWithAttachedKeyOnly() throws ParseException {
+    @ParameterizedTest
+    @ValueSource(strings = { "-Dverbose", "-aDverbose" })
+    void testJavaPropertyWithAttachedKeyOnly(final String token) throws ParseException {
         options.addOption(Option.builder("D").numberOfArgs(2).valueSeparator('=').get());
-        final CommandLine line = parser.parse(options, new String[] { "-Dverbose", "tail" });
+        final CommandLine line = parser.parse(options, new String[] { token, "tail" });
         assertEquals("true", line.getOptionProperties("D").getProperty("verbose"));
         assertArrayEquals(new String[] { "tail" }, line.getArgs());
     }
@@ -728,6 +775,34 @@ class DefaultParserTest extends AbstractParserTestCase {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = { "---mo one", "---mo=one" })
+    void testLongOptionWithLeadingHyphen(final String input) throws ParseException {
+        options.addOption("x", "-mode", true, "Literal hyphen");
+        final CommandLine line = parser.parse(options, input.split(" "));
+        assertEquals("one", line.getOptionValue("x"));
+        assertTrue(line.getArgList().isEmpty());
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "-mode, ---MO", "--mode, ----MO" })
+    void testLongOptionWithLeadingHyphensKeepsDistinctNames(final String longName, final String abbreviation) throws ParseException {
+        final Option literal = Option.builder().longOpt(longName).hasArg().get();
+        final Options options = new CaseInsensitiveOptions().addOption(literal).addOption("m", "mode", true, "Plain name");
+        final CommandLine line = parser.parse(options, new String[] { abbreviation + "=one", "--mo=two" });
+
+        assertEquals("one", line.getOptionValue(literal));
+        assertEquals("two", line.getOptionValue("m"));
+    }
+
+    @Test
+    void testLongOptionWithLeadingHyphenWithoutPartialMatching() throws ParseException {
+        options.addOption("x", "-mode", true, "Literal hyphen");
+        final DefaultParser parser = DefaultParser.builder().setAllowPartialMatching(false).get();
+        assertEquals("one", parser.parse(options, new String[] { "---mode=one" }).getOptionValue("x"));
+        assertThrows(UnrecognizedOptionException.class, () -> parser.parse(options, new String[] { "---mo=one" }));
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = { "-flagx", "-flagxy" })
     void testLongOptionWithoutArgumentDoesNotMatchPrefix(final String token) throws ParseException {
         options.addOption(Option.builder("p").hasArg().get());
@@ -738,7 +813,7 @@ class DefaultParserTest extends AbstractParserTestCase {
     }
 
     @ParameterizedTest
-    @CsvSource({ "-o=one, o", "-oone, o", "--list=one, list", "-uone, u", "-D=one, D" })
+    @CsvSource({ "-o=one, o", "-oone, o", "-aoone, o", "--list=one, list", "-uone, u", "-auone, u", "-D=one, D" })
     void testOptionWithAttachedValueLeavesPositionalArgument(final String token, final String key) throws ParseException {
         options.addOption(Option.builder("o").numberOfArgs(2).optionalArg(true).get());
         options.addOption(Option.builder().longOpt("list").hasArgs().get());
@@ -949,6 +1024,44 @@ class DefaultParserTest extends AbstractParserTestCase {
     }
 
     @Test
+    void testPropertiesApplyToFlagWithOverlappingName() throws ParseException {
+        options.addOption("v", "verbose", false, "Verbose").addOption("verbose", "trace", false, "Trace");
+        final Properties properties = new Properties();
+        properties.setProperty("verbose", "true");
+
+        final CommandLine line = new DefaultParser().parse(options, new String[] { "-v" }, properties);
+        assertTrue(line.hasOption("v"));
+        assertTrue(line.hasOption("trace"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "-i", "--input" })
+    void testPropertiesApplyToRequiredOptionWithOverlappingName(final String token) throws ParseException {
+        final Option input = Option.builder("i").longOpt("input").hasArg().get();
+        final Option config = Option.builder("input").longOpt("config").hasArg().required().get();
+        options.addOption(input).addOption(config);
+        final Properties properties = new Properties();
+        properties.setProperty("input", "default-config");
+
+        final CommandLine line = new DefaultParser().parse(options, new String[] { token, "data" }, properties);
+        assertEquals("data", line.getOptionValue(input));
+        assertEquals("default-config", line.getOptionValue(config));
+    }
+
+    @Test
+    void testPropertiesCheckDeprecatedOptionUsingParsedCopy() throws ParseException {
+        options.addOption(Option.builder("o").longOpt("output").hasArg().deprecated().get());
+        final Properties properties = new Properties();
+        properties.setProperty("output", "fallback");
+        final List<Option> warnings = new ArrayList<>();
+        final DefaultParser parser = DefaultParser.builder().setDeprecatedHandler(warnings::add).get();
+
+        final CommandLine line = parser.parse(options, new String[] { "-o", "explicit" }, properties);
+        assertEquals(1, warnings.size());
+        assertSame(line.getOptions()[0], warnings.get(0));
+    }
+
+    @Test
     void testPropertiesDoNotChangeRegisteredOption() throws ParseException {
         final Options options = new Options();
         options.addOption(Option.builder("o").hasArg().get());
@@ -988,6 +1101,16 @@ class DefaultParserTest extends AbstractParserTestCase {
         final CommandLine line = new DefaultParser().parse(options, new String[0], defaults);
         assertEquals("fast", line.getOptionValue("Dmode"));
         assertFalse(line.hasOption("D"));
+    }
+
+    @Test
+    void testPropertiesHonorCaseInsensitiveLookupForExplicitOption() throws ParseException {
+        final Options options = new CaseInsensitiveOptions().addOption("o", "output", true, "Output");
+        final Properties properties = new Properties();
+        properties.setProperty("OUTPUT", "fallback");
+
+        final CommandLine line = new DefaultParser().parse(options, new String[] { "-o", "explicit" }, properties);
+        assertArrayEquals(new String[] { "explicit" }, line.getOptionValues("o"));
     }
 
     @Test
@@ -1176,6 +1299,18 @@ class DefaultParserTest extends AbstractParserTestCase {
         assertEquals(expected, line.getOptionValue("b"));
     }
 
+    @Test
+    void testSingleLetterLongAliasDoesNotHideLongerNames() throws ParseException {
+        options.addOption(Option.builder("q").longOpt("e").numberOfArgs(2).valueSeparator('=').get());
+        options.addOption("k", "ekeyboard", true, "Keyboard");
+        final CommandLine line = parser.parse(options, new String[] { "-ekeyboard=us", "-ekey=uk" });
+        assertArrayEquals(new String[] { "us", "uk" }, line.getOptionValues("k"));
+        assertFalse(line.hasOption("q"));
+
+        final DefaultParser exact = DefaultParser.builder().setAllowPartialMatching(false).get();
+        assertThrows(UnrecognizedOptionException.class, () -> exact.parse(options, new String[] { "-ekey=uk" }));
+    }
+
     @ParameterizedTest
     @ValueSource(strings = { "-ae", "-ea" })
     void testSingleLetterLongAliasInConcatenatedOptions(final String token) {
@@ -1192,6 +1327,17 @@ class DefaultParserTest extends AbstractParserTestCase {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = { "-ekey", "-ekey=value" })
+    void testSingleLetterLongAliasIsNotAPropertyPrefix(final String token) throws ParseException {
+        final Option property = Option.builder("q").longOpt("e").numberOfArgs(2).valueSeparator('=').get();
+        options.addOption(property);
+        final UnrecognizedOptionException ex = assertThrows(UnrecognizedOptionException.class, () -> parser.parse(options, new String[] { token }));
+        assertEquals(token, ex.getOption());
+        final CommandLine line = parser.parse(options, new String[] { "-qkey=value" });
+        assertEquals("value", line.getOptionProperties(property).getProperty("key"));
+    }
+
+    @ParameterizedTest
     @MethodSource("singleLetterLongAliasNonOptionActions")
     void testSingleLetterLongAliasNonOptionAction(final DefaultParser.NonOptionAction action, final boolean hasNextOption, final String[] expectedArgs)
             throws ParseException {
@@ -1202,6 +1348,27 @@ class DefaultParserTest extends AbstractParserTestCase {
         assertFalse(line.hasOption("c"));
         assertEquals(hasNextOption, line.hasOption("x"));
         assertArrayEquals(expectedArgs, line.getArgs());
+    }
+
+    @Test
+    void testSingleLetterLongAliasWithEquals() throws ParseException {
+        options.addOption("q", "e", true, "Value");
+        final String token = "-e=arg";
+        final UnrecognizedOptionException ex = assertThrows(UnrecognizedOptionException.class, () -> parser.parse(options, new String[] { token }));
+        assertEquals(token, ex.getOption());
+        final CommandLine line = parser.parse(options, new String[] { "--e=one", "-q=two" });
+        assertArrayEquals(new String[] { "one", "two" }, line.getOptionValues("q"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = { true, false })
+    void testSingleLetterOptionKeyWithAttachedValues(final boolean longOnly) throws ParseException {
+        final Option.Builder builder = longOnly ? Option.builder().longOpt("e") : Option.builder("e");
+        final Option property = builder.numberOfArgs(2).valueSeparator('=').get();
+        options.addOption("q", "e", true, "Alias").addOption(property);
+        final CommandLine line = parser.parse(options, new String[] { "-e=first", "-esecond", "-ethird=value" });
+        assertArrayEquals(new String[] { "first", "second", "third", "value" }, line.getOptionValues(property));
+        assertFalse(line.hasOption("q"));
     }
 
     @ParameterizedTest

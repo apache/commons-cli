@@ -82,8 +82,10 @@
         For example, if --pair takes two comma-separated values, pair=one now throws MissingArgumentException. Use pair=one,two to supply both values.</action>
       <action type="fix" dev="ggregory" due-to="Gary Gregory">Fix IllegalArgumentException in DefaultParser when a value separator precedes an equals sign
         in an attached short option argument. If -p takes two comma-separated values, -pone,two=three now supplies "one" and "two=three".</action>
-      <action type="fix" dev="ggregory" due-to="Gary Gregory">Fix DefaultParser accepting single-letter long aliases in concatenated short options.
-        For example, given -a and -q/--e, the parser now rejects -ae and -ea by default. Use -aq or -a --e to select both flags.
+      <action type="fix" dev="ggregory" due-to="Gary Gregory">Prevent DefaultParser from treating single-letter long aliases as option keys.
+        Given the flags -a and -q/--e, the parser now rejects -ae and -ea by default. Use -aq or -a --e to select both flags.
+        If -q/--e takes a value, the parser now rejects -e=arg by default. Use -q=arg or --e=arg.
+        For Java-style properties, use -qkey or -qkey=value instead of -ekey or -ekey=value. A long-only option named e still accepts -e=arg.
         Options subclasses that accept alternate spellings of short names should recognize them in both hasShortOption(String) and getOption(String).</action>
       <action type="fix" dev="ggregory" due-to="Gary Gregory">Remove obsolete long names when Options.addOption() replaces an option with the same key.
         For example, after replacing -o/--out with -o/--output, --ou now matches --output unambiguously.
@@ -103,6 +105,23 @@
         A supplementary character stays on one line even when the available width is one.</action>
       <action type="fix" dev="ggregory" due-to="Gary Gregory">Prevent TextHelpAppendable from throwing IllegalArgumentException when table resizing
         or continuation indentation leaves no room for text in a populated column.</action>
+      <action type="fix" dev="ggregory" due-to="Gary Gregory">Treat the Unicode line separator (U+2028) and paragraph separator (U+2029) as explicit
+        line breaks in TextHelpAppendable, even when the text fits on one line.</action>
+      <action type="fix" dev="ggregory" due-to="Gary Gregory">Make CommandLine.getOptionProperties(String) ignore up to two leading hyphens
+        like other name-based lookups. For example, -D and --define now work alongside D and define.
+        To look up a long name with a literal leading hyphen such as -define, use ---define. A null name now returns empty properties.</action>
+      <action type="fix" dev="ggregory" due-to="Gary Gregory">Make Options throw IllegalArgumentException when registering an option
+        with neither a short nor a long name. This prevents a later NullPointerException when sorting options for help output.</action>
+      <action type="fix" dev="ggregory" due-to="Gary Gregory">Make DefaultParser recognize multi-character short names with an equals sign.
+        Given -input and --input-file, -input=data now selects -input just like -input data. Previously it selected --input-file when partial matching
+        was enabled and failed otherwise. Use --input-file=data to select the long option explicitly.</action>
+      <action type="fix" dev="ggregory" due-to="Gary Gregory">Preserve literal leading hyphens when DefaultParser resolves abbreviated long options.
+        For example, ---mo now matches ---mode without throwing NullPointerException or selecting --mode.</action>
+      <action type="fix" dev="ggregory" due-to="Gary Gregory">Prevent DefaultParser from skipping a property default when another option shares its name.
+        Given -i/--input and -input/--config, the property input now supplies a default for --config even when -i is present.</action>
+      <action type="fix" dev="ggregory" due-to="Gary Gregory">Make DefaultParser preserve positional arguments after attached values in short option clusters.
+        Given a flag -a and an option -u accepting unlimited values, -auone tail now leaves "tail" as a positional argument, just like -a -uone tail.
+        Previously -u consumed both values. Use -au one tail to supply both values to -u.</action>
       <!-- ADD -->
       <action type="fix" dev="ggregory" due-to="Elric, Gary Gregory">Add AbstractHelpFormatter.printHelp(String, Options).</action>
       <!-- UPDATE -->

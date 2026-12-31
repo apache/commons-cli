@@ -32,21 +32,108 @@ import java.util.function.Supplier;
 import org.apache.commons.cli.help.OptionFormatter;
 
 /**
- * Default parser.
+ * Parses command-line arguments according to the supplied {@link Options}.
+ *
+ * <h2 id="option-matching-and-precedence">Option matching and precedence</h2>
  *
  * <p>
- * If one option's long name is another option's short name, two leading hyphens select the long name.
- * For example, given {@code -i, --input} and {@code -input, --config}, {@code --input} selects {@code -i} and {@code -input} selects {@code --config}.
+ * The parser reads tokens from left to right. While processing options, it consumes the marker {@code --} and stops looking for options.
+ * Once option processing stops, whether because of the marker or {@link NonOptionAction#STOP}, the parser adds all subsequent tokens,
+ * including {@code --}, to the {@linkplain CommandLine#getArgList() argument list}.
  * </p>
  *
  * <p>
- * In a token such as {@code -Dkey=value}, an exact option name {@code Dkey} takes precedence over a Java-style property for {@code -D}.
- * A partial match for a longer option name leaves the property interpretation unchanged.
+ * An option awaiting a value consumes the next token if it does not look like an option or if it is a negative number.
+ * For example, {@code -n -1} gives {@code -n} the value {@code -1} even if {@code -1} is also a flag.
+ * A lone {@code -} is an ordinary argument unless an option consumes it as a value.
  * </p>
  *
  * <p>
+ * An {@linkplain Option#getKey() option key} is the short name, or the long name if the option has no short name.
+ * When matching long names, the parser tries an exact match first. If none exists and {@linkplain Builder#setAllowPartialMatching(boolean) partial matching}
+ * is enabled (the default), the parser accepts a unique abbreviation or throws {@link AmbiguousOptionException} if several long names match.
+ * </p>
+ *
+ * <dl>
+ * <dt><strong>Two hyphens</strong> ({@code --name} or {@code --name=value})</dt>
+ * <dd>Match only long names, even if another option has the same short name. Any additional leading hyphens belong to the name.
+ * For example, {@code ---mo} can abbreviate {@code ---mode} when the long name is {@code -mode}.</dd>
+ * <dt><strong>One hyphen without an equals sign</strong> ({@code -name})</dt>
+ * <dd>Try the exact option key first. A single character must match a key. For longer names, try a long name or abbreviation next.
+ * If neither matches, try a long option with an attached value, such as {@code -Xmx512m}. Choose the longest prefix after the hyphen that names a long
+ * option accepting a value. The prefix must contain at least two characters. This works even with partial matching disabled.
+ * Finally, try a short option with an attached value or {@linkplain #handleConcatenatedOptions(String) concatenated short options}.
+ * Read the options from left to right. The first option that takes an argument consumes the rest of the token, if any.
+ * After consuming an attached value, the option takes another argument only if it still requires one.</dd>
+ * <dt><strong>One hyphen with an equals sign</strong> ({@code -name=value})</dt>
+ * <dd>Use the name before the first {@code =}. A single character must match an option key.
+ * For longer names, try an exact short name, then an exact long name. If neither matches and the first character is the key of an option
+ * that accepts two or more values, interpret the token as a Java-style property such as {@code -Dkey=value}.
+ * Try abbreviations last. They require at least two characters and partial matching must be enabled.</dd>
+ * </dl>
+ *
+ * <p>
+ * If the matched option is a flag, the parser treats the entire token containing {@code =} as unrecognized.
  * If the values before the first equals sign already fill a short option's argument limit, the last value includes the equals sign and the remaining text.
  * For example, if {@code -p} takes two comma-separated values, {@code -pone,two=three} supplies {@code one} and {@code two=three}.
+ * </p>
+ *
+ * <table class="striped">
+ * <caption>Examples with partial matching enabled unless otherwise stated</caption>
+ * <thead>
+ * <tr><th scope="col">Options</th><th scope="col">Command line</th><th scope="col">Result</th></tr>
+ * </thead>
+ * <tbody>
+ * <tr>
+ * <td>{@code -i, --input} and {@code -input, --config} are flags.</td>
+ * <td>{@code --input} or {@code -input}</td>
+ * <td>{@code --input} selects {@code -i}. {@code -input} selects {@code --config}.</td>
+ * </tr>
+ * <tr>
+ * <td>{@code -input} and {@code --input-file} both take a value.</td>
+ * <td>{@code -input=data} or {@code -input data}</td>
+ * <td>Both supply {@code data} to {@code -input}. Use {@code --input-file=data} to select the long option.</td>
+ * </tr>
+ * <tr>
+ * <td>{@code -q, --e} takes a value.</td>
+ * <td>{@code -e=arg}</td>
+ * <td>The parser treats {@code -e=arg} as unrecognized. Use {@code -q=arg} or {@code --e=arg}. If {@code --e} has no short name, {@code -e=arg} works.</td>
+ * </tr>
+ * <tr>
+ * <td>{@code -D} takes two values separated by {@code =}. {@code --Dkeyboard} takes one value.</td>
+ * <td>{@code -Dkey=us} or {@code -Dkey us}</td>
+ * <td>{@code -Dkey=us} sets the property {@code key} to {@code us}. {@code -Dkey us} supplies {@code us} to {@code --Dkeyboard}.</td>
+ * </tr>
+ * <tr>
+ * <td>{@code -d, --debug} and {@code -e, --extract} are flags.</td>
+ * <td>{@code -de}</td>
+ * <td>With partial matching enabled, {@code -de} selects {@code --debug}. With it disabled, {@code -de} selects both {@code -d} and {@code -e}.</td>
+ * </tr>
+ * <tr>
+ * <td>{@code --ab} takes a value. {@code -a}, {@code -b} and {@code -x} are flags.</td>
+ * <td>{@code -abx}</td>
+ * <td>{@code --ab} receives {@code x} even with partial matching disabled. Use {@code -a -b -x} to select all three flags.</td>
+ * </tr>
+ * <tr>
+ * <td>{@code -a} is a flag. {@code -u} accepts unlimited values.</td>
+ * <td>{@code -auone tail} or {@code -au one tail}</td>
+ * <td>{@code -auone tail} leaves {@code tail} as a positional argument. Use {@code -au one tail} to pass both values to {@code -u}.</td>
+ * </tr>
+ * </tbody>
+ * </table>
+ *
+ * <p>
+ * By default, the parser throws {@link UnrecognizedOptionException} for an unrecognized option and keeps ordinary arguments.
+ * {@link NonOptionAction} controls how the parser handles these tokens.
+ * </p>
+ *
+ * <p>
+ * After processing the command line, the parser applies defaults from the {@link Properties} passed to
+ * {@link #parse(Options, Properties, NonOptionAction, String[])}. The parser resolves each property name with {@link Options#getOption(String)}.
+ * The parser skips a default if the resolved option or another member of its group is already present.
+ * For example, given {@code -i, --input} and {@code -input, --config}, the property {@code input} supplies a default for {@code --config}
+ * even when {@code -i} is present.
+ * A default cannot supply a missing argument to an option already on the command line.
  * </p>
  *
  * @since 1.3
@@ -67,6 +154,7 @@ public class DefaultParser implements CommandLineParser {
      * }</pre>
      *
      * @since 1.5.0
+     * @see <a href="DefaultParser.html#option-matching-and-precedence">Option matching and precedence</a>
      */
     public static final class Builder implements Supplier<DefaultParser> {
 
@@ -114,25 +202,16 @@ public class DefaultParser implements CommandLineParser {
         }
 
         /**
-         * Sets if partial matching of long options is supported.
-         * <p>
-         * By "partial matching" we mean that given the following code:
-         * </p>
+         * Sets whether the parser accepts unambiguous abbreviations of long option names.
          *
-         * <pre>{@code
-         * final Options options = new Options();
-         * options.addOption(new Option("d", "debug", false, "Turn on debug."));
-         * options.addOption(new Option("e", "extract", false, "Turn on extract."));
-         * options.addOption(new Option("o", "option", true, "Turn on option with argument."));
-         * }</pre>
          * <p>
-         * If "partial matching" is turned on, {@code -de} only matches the {@code "debug"} option. However, with "partial matching" disabled, {@code -de} would
-         * enable both {@code debug} as well as {@code extract}.
+         * Partial matching is enabled by default. Disabling it still allows a complete long name with an attached value, such as {@code -Xmx512m}.
          * </p>
          *
          * @param allowPartialMatching whether to allow partial matching of long options.
          * @return {@code this} instance.
          * @since 1.5.0
+         * @see <a href="DefaultParser.html#option-matching-and-precedence">Option matching and precedence</a>
          */
         public Builder setAllowPartialMatching(final boolean allowPartialMatching) {
             this.allowPartialMatching = allowPartialMatching;
@@ -319,20 +398,8 @@ public class DefaultParser implements CommandLineParser {
 
     /**
      * Creates a new DefaultParser instance with partial matching enabled.
-     * <p>
-     * By "partial matching" we mean that given the following code:
-     * </p>
      *
-     * <pre>{@code
-     * final Options options = new Options();
-     * options.addOption(new Option("d", "debug", false, "Turn on debug."));
-     * options.addOption(new Option("e", "extract", false, "Turn on extract."));
-     * options.addOption(new Option("o", "option", true, "Turn on option with argument."));
-     * }
-     * </pre>
-     *
-     * with "partial matching" turned on, {@code -de} only matches the {@code "debug"} option. However, with "partial matching" disabled, {@code -de} would
-     * enable both {@code debug} as well as {@code extract} options.
+     * @see <a href="#option-matching-and-precedence">Option matching and precedence</a>
      */
     public DefaultParser() {
         this.allowPartialMatching = true;
@@ -341,24 +408,10 @@ public class DefaultParser implements CommandLineParser {
     }
 
     /**
-     * Create a new DefaultParser instance with the specified partial matching policy.
-     * <p>
-     * By "partial matching" we mean that given the following code:
-     * </p>
+     * Creates a new DefaultParser instance with the specified partial matching policy.
      *
-     * <pre>{@code
-     * final Options options = new Options();
-     * options.addOption(new Option("d", "debug", false, "Turn on debug."));
-     * options.addOption(new Option("e", "extract", false, "Turn on extract."));
-     * options.addOption(new Option("o", "option", true, "Turn on option with argument."));
-     * }
-     * </pre>
-     * <p>
-     * with "partial matching" turned on, {@code -de} only matches the {@code "debug"} option. However, with "partial matching" disabled, {@code -de} would
-     * enable both {@code debug} as well as {@code extract} options.
-     * </p>
-     *
-     * @param allowPartialMatching if partial matching of long options shall be enabled.
+     * @param allowPartialMatching whether to accept unambiguous abbreviations of long option names.
+     * @see <a href="#option-matching-and-precedence">Option matching and precedence</a>
      */
     public DefaultParser(final boolean allowPartialMatching) {
         this.allowPartialMatching = allowPartialMatching;
@@ -504,8 +557,7 @@ public class DefaultParser implements CommandLineParser {
             }
             handleOption(options.getOption(ch));
             if (currentOption != null && token.length() != i + 1) {
-                // add the trail as an argument of the option
-                currentOption.processValue(stripLeadingAndTrailingQuotesDefaultOff(token.substring(i + 1)));
+                handleAttachedValue(token.substring(i + 1));
                 break;
             }
         }
@@ -532,7 +584,10 @@ public class DefaultParser implements CommandLineParser {
         } else if (matches.size() > 1) {
             throw new AmbiguousOptionException(name, matches);
         } else {
-            option = options.getMatchedLongOption(matches.get(0), matches);
+            final String match = matches.get(0);
+            // Restore the prefix only when lookup would strip a hyphen from the matched name.
+            final String lookup = match.startsWith(OptionFormatter.DEFAULT_OPT_PREFIX) ? OptionFormatter.DEFAULT_LONG_OPT_PREFIX + match : match;
+            option = options.getMatchedLongOption(lookup, matches);
         }
         if (pos != -1 && !option.acceptsArg()) {
             handleUnknownToken(currentToken);
@@ -564,29 +619,28 @@ public class DefaultParser implements CommandLineParser {
         }
         final Map<Option, List<String>> attachedKeys = new LinkedHashMap<>();
         for (final Enumeration<?> e = properties.propertyNames(); e.hasMoreElements();) {
-            final String option = e.nextElement().toString();
-            final Option opt = options.getOption(option);
-            if (opt == null) {
-                attachedKeys.computeIfAbsent(getPropertyOption(option), key -> new ArrayList<>()).add(option);
+            final String name = e.nextElement().toString();
+            final Option option = options.getOption(name);
+            if (option == null) {
+                attachedKeys.computeIfAbsent(getPropertyOption(name), key -> new ArrayList<>()).add(name);
                 continue;
             }
             // if the option is part of a group, check if another option of the group has been selected
-            final OptionGroup optionGroup = options.getOptionGroup(opt);
+            final OptionGroup optionGroup = options.getOptionGroup(option);
             final boolean selected = optionGroup != null && optionGroup.isSelected();
-            if (!cmd.hasOption(option) && !selected) {
-                // get the value from the properties
-                final String value = properties.getProperty(option);
-                if (opt.hasArg()) {
+            if (!cmd.hasParsedOption(option) && !selected) {
+                final String value = properties.getProperty(name);
+                if (option.hasArg()) {
                     // add the value to the copy of the option in the CommandLine, not to the option registered in Options,
                     // and keep a value the option already has
-                    handleOption(opt);
+                    handleOption(option);
                     if (currentOption.isValuesEmpty()) {
                         currentOption.processValue(stripLeadingAndTrailingQuotesDefaultOff(value));
                     }
                     checkRequiredArgs();
                 } else if ("yes".equalsIgnoreCase(value) || "true".equalsIgnoreCase(value) || "1".equalsIgnoreCase(value)) {
                     // only add the option to the CommandLine if the value is yes, true or 1
-                    handleOption(opt);
+                    handleOption(option);
                 }
                 currentOption = null;
             }
@@ -595,7 +649,7 @@ public class DefaultParser implements CommandLineParser {
         for (final Map.Entry<Option, List<String>> entry : attachedKeys.entrySet()) {
             final Option opt = entry.getKey();
             final OptionGroup group = options.getOptionGroup(opt);
-            if (cmd.hasOption(opt) || group != null && group.isSelected()) {
+            if (cmd.hasParsedOption(opt) || group != null && group.isSelected()) {
                 continue;
             }
             for (final String name : entry.getValue()) {
@@ -644,7 +698,7 @@ public class DefaultParser implements CommandLineParser {
                 if (opt != null) {
                     handleOption(options.getMatchedLongOption(opt, Collections.emptyList()));
                     handleAttachedValue(token.substring(opt.length()));
-                } else if (isJavaProperty(token)) {
+                } else if (isJavaPropertyCandidate(token) && options.hasOptionKey(token.substring(0, 1))) {
                     // A short option with an attached value, such as -pone or -Dverbose.
                     handleOption(options.getOption(token.substring(0, 1)));
                     handleAttachedValue(token.substring(1));
@@ -656,10 +710,17 @@ public class DefaultParser implements CommandLineParser {
         } else {
             // equal sign found (-xxx=yyy)
             final String opt = token.substring(0, pos);
-            final boolean propertyCandidate = opt.length() > 1 && isJavaProperty(opt);
-            if (opt.length() == 1 || propertyCandidate) {
+            final boolean propertyCandidate = opt.length() > 1 && isJavaPropertyCandidate(opt);
+            if (opt.length() == 1 && !options.hasOptionKey(opt)) {
+                handleUnknownToken(hyphenToken);
+            } else if (opt.length() == 1 || propertyCandidate || options.hasShortOption(opt)) {
                 // An exact option name takes precedence over splitting off a property key.
                 final Option exact = options.getOption(opt);
+                if (exact == null && propertyCandidate && !options.hasOptionKey(opt.substring(0, 1))) {
+                    // A long alias cannot start a property, but the full name may abbreviate a longer option.
+                    handleLongOption(hyphenToken);
+                    return;
+                }
                 final Option option = exact == null && propertyCandidate ? options.getOption(opt.substring(0, 1)) : exact;
                 if (option == null || !option.acceptsArg()) {
                     handleUnknownToken(hyphenToken);
@@ -746,13 +807,14 @@ public class DefaultParser implements CommandLineParser {
     }
 
     /**
-     * Tests if the specified token is a Java-like property (-Dkey=value).
+     * Tests whether the first character names an option accepting multiple values. The caller checks that the name is an option key
+     * before using it as a Java-style property prefix.
      *
-     * @param token The command line token to test.
+     * @param token The non-empty name following the hyphen and preceding any equals sign.
+     * @return Whether the first character names an option accepting multiple values.
      */
-    private boolean isJavaProperty(final String token) {
-        final String opt = token.isEmpty() ? null : token.substring(0, 1);
-        final Option option = options.getOption(opt);
+    private boolean isJavaPropertyCandidate(final String token) {
+        final Option option = options.getOption(token.substring(0, 1));
         return option != null && (option.getArgs() >= 2 || option.getArgs() == Option.UNLIMITED_VALUES);
     }
 

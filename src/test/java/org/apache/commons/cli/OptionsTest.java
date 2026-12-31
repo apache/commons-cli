@@ -164,6 +164,53 @@ class OptionsTest {
     }
 
     @Test
+    void testAddOptionGroupRejectsMissingNameBeforeChangingState() {
+        final Option first = Option.builder("a").required().get();
+        final Option second = Option.builder().longOpt("mode").required().get();
+        final OptionGroup group = new OptionGroup().addOption(first).addOption(second);
+        group.setRequired(true);
+        second.setLongOpt(null);
+        final Options options = new Options().addOption(first);
+
+        assertThrows(IllegalArgumentException.class, () -> options.addOptionGroup(group));
+
+        assertTrue(first.isRequired());
+        assertTrue(second.isRequired());
+        assertSame(first, options.getOption("a"));
+        assertEquals(1, options.getOptions().size());
+        assertTrue(options.getOptionGroups().isEmpty());
+        assertEquals(Collections.singletonList("a"), options.getRequiredOptions());
+    }
+
+    @Test
+    void testAddOptionRejectsClearedLongOnlyName() {
+        final Option option = Option.builder().longOpt("mode").required().get();
+        option.setLongOpt(null);
+        final Options options = new Options().addOption("v", "verbose", false, "Verbose");
+
+        assertThrows(IllegalArgumentException.class, () -> options.addOption(option));
+
+        assertFalse(options.hasOption(null));
+        assertTrue(options.hasOption("verbose"));
+        assertEquals(1, options.getOptions().size());
+        assertTrue(options.getRequiredOptions().isEmpty());
+    }
+
+    @Test
+    void testAddOptionRequiresNameAtRegistration() {
+        final Options options = new Options();
+        final Option option = new Option(null, "Mode");
+        assertThrows(IllegalArgumentException.class, () -> options.addOption(option));
+        assertThrows(IllegalArgumentException.class, () -> options.addRequiredOption(null, null, false, "Mode"));
+        assertTrue(options.getOptions().isEmpty());
+        assertTrue(options.getRequiredOptions().isEmpty());
+
+        option.setLongOpt("mode");
+        options.addOption(option);
+        assertSame(option, options.getOption("--mode"));
+    }
+
+    @Test
     void testAddOptions() {
         final Options options = new Options();
 
@@ -300,6 +347,36 @@ class OptionsTest {
         assertFalse(target.hasOption("a"));
         assertFalse(target.hasOption("b"));
         assertSame(conflictInTarget ? existing : null, target.getOption("f"));
+        assertTrue(target.getOptionGroups().isEmpty());
+    }
+
+    @Test
+    void testAddOptionsRejectsMissingNameBeforeCopying() {
+        final Option option = Option.builder().longOpt("mode").get();
+        final Options source = new Options().addRequiredOption("a", "alpha", false, "First").addOption(option);
+        option.setLongOpt(null);
+        final Options target = new Options();
+
+        assertThrows(IllegalArgumentException.class, () -> target.addOptions(source));
+
+        assertTrue(target.getOptions().isEmpty());
+        assertFalse(target.hasLongOption("alpha"));
+        assertTrue(target.getRequiredOptions().isEmpty());
+    }
+
+    @Test
+    void testAddOptionsRejectsNamelessLateGroupMemberBeforeCopying() {
+        final OptionGroup group = new OptionGroup().addOption(Option.builder("a").get());
+        final Options source = new Options().addOptionGroup(group);
+        final Option member = Option.builder().longOpt("mode").required().get();
+        group.addOption(member);
+        member.setLongOpt(null);
+        final Options target = new Options();
+
+        assertThrows(IllegalArgumentException.class, () -> target.addOptions(source));
+
+        assertTrue(member.isRequired());
+        assertTrue(target.getOptions().isEmpty());
         assertTrue(target.getOptionGroups().isEmpty());
     }
 
